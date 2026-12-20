@@ -1,0 +1,85 @@
+module Offshoot
+  # Copies the main checkout's default Mongoid database with mongodump.
+  class Mongo
+    def self.applies?
+      defined?(::Mongoid) && ::Rails.root.join("config/mongoid.yml").file?
+    end
+
+    def copy
+      source = main_databases("development").fetch("default")
+      target = client.database.name
+      puts "Copying #{source} to #{target}"
+      client.use(target).database.drop
+      begin
+        runner.pipe(
+          ["mongodump", "--quiet", *connection, "--archive", "--db=#{source}"],
+          ["mongorestore", "--quiet", *connection, "--archive", "--nsFrom=#{source}.*", "--nsTo=#{target}.*"]
+        )
+      rescue StandardError
+        # A half copy would pass for a finished one.
+        client.use(target).database.drop
+        raise
+      end
+
+      create_indexes
+    end
+
+    def prune(gone)
+      mains = %w[development test].flat_map { |env| main_databases(env).values }.uniq
+      Databases.named_for(client.database_names, mains, gone).each do |database|
+        puts "Dropping MongoDB database #{database}"
+        client.use(database).database.drop
+      end
+    end
+
+    private
+
+    def client
+      ::Mongoid.default_client
+    end
+
+    # Adds the collections and indexes this branch defines that the main
+    # checkout lacks. Time series collections must exist before their indexes.
+    def create_indexes
+      ::Rails.application.eager_load!
+      ::Mongoid.models.reject(&:embedded?).each do |model|
+        model.create_collection
+        model.create_indexes
+      rescue ::Mongo::Error::OperationFailure => e
+        warn "Skipped indexes for #{model.name}: #{e.message}"
+      end
+    end
+
+    # Each client's database, as the main checkout's config names it.
+    def main_databases(env)
+      config = Offshoot.without_suffix do
+        ::Mongoid::Config::Environment.load_yaml(::Rails.root.join("config/mongoid.yml"), env)
+      end
+      clients = config&.fetch("clients", nil) || {}
+      clients.to_h do |name, options|
+        [name, options["database"] || ::Mongo::URI.get(options["uri"]).database]
+      end
+    end
+
+    def address
+      client.cluster.addresses.first
+    end
+
+    def service
+      @service ||= Databases.service_for(address.host, address.port) || []
+    end
+
+    def runner
+      service.empty? ? Runner.new : Runner.new(prefix: Offshoot.compose.exec(service.first))
+    end
+
+    def connection
+      host, port = service.empty? ? [address.host, address.port] : ["127.0.0.1", service.last]
+      options = client.options
+      args = ["--host=#{host}", "--port=#{port}"]
+      args += ["--username=#{options[:user]}", "--password=#{options[:password]}"] if options[:user]
+      args << "--authenticationDatabase=#{options[:auth_source]}" if options[:auth_source]
+      args
+    end
+  end
+end
