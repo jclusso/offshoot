@@ -179,6 +179,16 @@ class OffshootTest < Minitest::Test
     end
   end
 
+  def test_setup_returns_the_variables_it_set
+    with_repository do |main, _|
+      Offshoot.root = main
+
+      exported = Dir.chdir(Dir.pwd) { Offshoot.setup }
+
+      assert_equal({ "OFFSHOOT_SUFFIX" => "", "PORT" => "3000" }, exported)
+    end
+  end
+
   def test_copy_refuses_to_run_in_the_main_checkout
     with_repository do |main, _|
       Offshoot.root = main

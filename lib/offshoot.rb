@@ -115,15 +115,19 @@ module Offshoot
       Files.link(File.join(main_checkout, SECRET), File.join(root, SECRET)) if worktree?
     end
 
-    # Run by bin/dev and bin/setup before anything else.
+    # Run by bin/dev and bin/setup before anything else. Returns the
+    # variables it set, for starting a program outside the bundle.
     def setup
       Dir.chdir(root)
+      before = ENV.to_h
       export
+      exported = ENV.to_h.reject { |variable, value| before[variable] == value }
       link_secret
       compose&.start(name)
-      return if !worktree? || File.exist?(copied_marker)
-
-      system(File.join(root, "bin/rails"), "worktree:clone", exception: true)
+      if worktree? && !File.exist?(copied_marker)
+        system(File.join(root, "bin/rails"), "worktree:clone", exception: true)
+      end
+      exported
     end
 
     # Named per path, so a moved worktree copies its data again.

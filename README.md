@@ -47,6 +47,18 @@ exec "./bin/rails", "server", *ARGV
 
 Call it in `bin/setup` too, before `db:prepare`, so a new worktree gets a copy of the data instead of empty databases.
 
+`require "offshoot"` loads the bundle, so a program that isn't in it, such as foreman, has to start outside it. `Offshoot.setup` returns the variables it set, to pass along:
+
+```ruby
+env = Offshoot.setup
+url = Offshoot.url
+
+Bundler.with_unbundled_env do
+  puts "Serving #{url}"
+  exec env, "foreman", "start", "-f", "Procfile.dev", *ARGV
+end
+```
+
 ## Ports
 
 The main checkout uses port 3000. Each worktree gets a slot number and uses 3000 plus its slot. Slots are kept in the repository's shared git directory, so every worktree sees the same assignments, and a deleted worktree's slot goes to the next new one. A slot is only given out when all of its ports are free. On WSL, ports Windows has reserved count as taken.
