@@ -124,6 +124,11 @@ module Offshoot
       exported = ENV.to_h.reject { |variable, value| before[variable] == value }
       link_secret
       compose&.start(name)
+      # Left alone, deleted worktrees' data piles up until a service runs
+      # out of room. A failed cleanup is tried again next time.
+      if deleted.any? && !system(File.join(root, "bin/rails"), "worktree:prune")
+        warn "Could not clean up after deleted worktrees. Run `bin/rails worktree:prune` to see why."
+      end
       if worktree? && !File.exist?(copied_marker)
         system(File.join(root, "bin/rails"), "worktree:clone", exception: true)
       end
@@ -150,14 +155,18 @@ module Offshoot
       FileUtils.touch(copied_marker)
     end
 
-    # Drops the data of worktrees Offshoot named that git no longer lists.
-    # Assumes one clone of the repository per machine: a second clone's
-    # worktrees aren't in this one's list, so their data would look deleted.
+    # The names Offshoot gave to worktrees that git no longer lists. Names
+    # are recorded per clone, so another clone's worktrees are never here.
+    def deleted
+      return [] unless File.directory?(Git.common_dir(root))
+
+      registry.names - Git.worktrees(main_checkout).map { |path| Git.name_for(path) }
+    end
+
+    # Drops the data of deleted worktrees.
     def prune
       load_configuration
-      live = Git.worktrees(main_checkout).map { |path| Git.name_for(path) }
-      registry = self.registry
-      gone = registry.names - live
+      gone = deleted
       return puts("No deleted worktrees to clean up.") if gone.empty?
 
       stale = ->(name) { gone.include?(name) }

@@ -122,13 +122,13 @@ cookies.signed.permanent["session_id#{ENV["OFFSHOOT_SUFFIX"]}"] = { value: sessi
 
 ## Cleaning up
 
+`bin/dev` and `bin/setup` drop the databases and compose projects of worktrees that no longer exist, and run your `prune` steps. To do it by hand:
+
 ```sh
 bin/rails worktree:prune
 ```
 
-Drops the databases and compose projects of worktrees that no longer exist, and runs your `prune` steps. Offshoot records every worktree name it gives out, in the repository's shared git directory, and only drops data named after a recorded worktree that git no longer lists. A database Offshoot didn't create is never dropped, whatever it's called.
-
-It assumes one clone of the repository per machine. A second clone's worktrees aren't in this clone's list, so their data would look deleted.
+Offshoot records every worktree name it gives out, in the repository's shared git directory, and only drops data named after a recorded worktree that git no longer lists. A database Offshoot didn't create is never dropped, whatever it's called.
 
 ## Your own steps
 

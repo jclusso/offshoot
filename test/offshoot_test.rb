@@ -166,6 +166,29 @@ class OffshootTest < Minitest::Test
     end
   end
 
+  def test_finds_recorded_worktrees_that_were_deleted
+    with_repository do |main, worktree|
+      Offshoot.root = worktree
+      name = Offshoot.name
+      Offshoot.export
+      Offshoot.root = main
+
+      assert_empty Offshoot.deleted
+
+      git("-C", main, "worktree", "remove", "--force", worktree)
+
+      assert_equal [name], Offshoot.deleted
+    end
+  end
+
+  def test_finds_no_deleted_worktrees_outside_a_repository
+    Dir.mktmpdir do |dir|
+      Offshoot.root = dir
+
+      assert_empty Offshoot.deleted
+    end
+  end
+
   def test_prune_skips_work_when_no_recorded_worktree_is_gone
     with_repository do |main, worktree|
       Offshoot.root = worktree
