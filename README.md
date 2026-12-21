@@ -212,7 +212,11 @@ bundle install
 bundle exec rake test
 ```
 
-The integration tests boot small Rails apps in real worktrees. They use a local PostgreSQL server and Docker, and skip the tests whose service isn't running.
+The integration tests boot small Rails apps in real worktrees. They use a local PostgreSQL server and Docker, and skip the tests whose service isn't running. `bundle exec rake` runs the tests and RuboCop.
+
+### Cutting a release
+
+Run `bundle exec rake "release:prepare[x.y.z]"` on an up to date `master` with a clean tree, then `git push --follow-tags`. It runs the tests and RuboCop, sets the version in `lib/offshoot/version.rb`, updates `Gemfile.lock`, commits, and tags `vx.y.z`. Pushing the tag triggers the release workflow, which publishes to RubyGems and creates the GitHub release.
 
 ## License
 
