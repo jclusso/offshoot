@@ -17,8 +17,8 @@ module Offshoot
         CONFIGS.each { |file| suffix_databases(file) if exist?(file) }
       end
 
-      # The port has to be set before the server starts, which is before
-      # the app, and so the gem, is loaded.
+      # Foreman gives each process a port of its own unless PORT is set
+      # before it starts, which is before the app, and so the gem, is loaded.
       def start_through_offshoot
         return manual("bin/dev", "start your server with `bundle exec offshoot <command>`") unless exist?("bin/dev")
 
@@ -80,7 +80,7 @@ module Offshoot
 
       # Adds the suffix after the literal start of each development and test
       # database name, so anything after it, such as a parallel test
-      # worker's number, stays last.
+      # worker's number, stays last, along with the separator before it.
       def suffix_databases(file)
         section = nil
         found = changed = false
@@ -92,7 +92,7 @@ module Offshoot
           # SQLite files live in the checkout, so they're already separate.
           next line if line.include?("sqlite") || line.include?("OFFSHOOT_SUFFIX")
 
-          suffixed = line.sub(/\A(\s+database:\s*["']?)([\w-]+)/) { "#{$1}#{$2}#{SUFFIX}" }
+          suffixed = line.sub(/\A(\s+database:\s*["']?)([\w-]+?)([-_]?<%.*|["']?\s*(?:#.*)?)\z/m) { "#{$1}#{$2}#{SUFFIX}#{$3}" }
           manual(file, "add #{SUFFIX} to `#{line.strip}`") if suffixed == line
           changed ||= suffixed != line
           suffixed

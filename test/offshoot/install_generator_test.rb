@@ -31,7 +31,7 @@ class Offshoot::InstallGeneratorTest < Minitest::Test
     development:
       primary:
         <<: *default
-        database: shop_development
+        database: shop_development # the main one
       queue:
         <<: *default
         database: "shop_development_queue"
@@ -49,7 +49,7 @@ class Offshoot::InstallGeneratorTest < Minitest::Test
     generate("config/database.yml" => DATABASE) do |root|
       config = File.read(File.join(root, "config/database.yml"))
 
-      assert_includes config, "database: shop_development#{SUFFIX}\n"
+      assert_includes config, "database: shop_development#{SUFFIX} # the main one\n"
       assert_includes config, %(database: "shop_development_queue#{SUFFIX}"\n)
       assert_includes config, %(database: shop_test#{SUFFIX}<%= ENV["TEST_ENV_NUMBER"] %>\n)
       assert_includes config, "database: shop_default\n"
@@ -61,6 +61,13 @@ class Offshoot::InstallGeneratorTest < Minitest::Test
     mongoid = "development:\n  clients:\n    default:\n      database: shop_development\n      hosts:\n        - localhost:27017\n"
     generate("config/mongoid.yml" => mongoid) do |root|
       assert_includes File.read(File.join(root, "config/mongoid.yml")), "database: shop_development#{SUFFIX}\n"
+    end
+  end
+
+  def test_keeps_the_separator_before_a_test_workers_number
+    mongoid = "test:\n  clients:\n    default:\n      database: shop_test_<%= ENV['TEST_WORKER'] %>\n"
+    generate("config/mongoid.yml" => mongoid) do |root|
+      assert_includes File.read(File.join(root, "config/mongoid.yml")), "database: shop_test#{SUFFIX}_<%= ENV['TEST_WORKER'] %>\n"
     end
   end
 
