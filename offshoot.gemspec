@@ -17,7 +17,9 @@ Gem::Specification.new do |spec|
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["lib/**/*", "LICENSE.txt", "README.md"]
+  spec.files = Dir["exe/*", "lib/**/*", "LICENSE.txt", "README.md"]
+  spec.bindir = "exe"
+  spec.executables = ["offshoot"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "railties", ">= 8.1"

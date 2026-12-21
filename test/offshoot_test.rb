@@ -1,16 +1,19 @@
 require "test_helper"
 
 class OffshootTest < Minitest::Test
-  VARIABLES = %w[OFFSHOOT_NAME OFFSHOOT_SUFFIX PORT REDIS_PORT REDIS_URL SEARCH_PREFIX].freeze
+  VARIABLES = %w[OFFSHOOT_NAME OFFSHOOT_SUFFIX PORT REDIS_PORT REDIS_URL SEARCH_PREFIX RAILS_ENV RACK_ENV].freeze
 
   def setup
+    @directory = Dir.pwd
     @saved = ENV.to_h.slice(*VARIABLES)
     VARIABLES.each { |variable| ENV.delete(variable) }
   end
 
   def teardown
     VARIABLES.each { |variable| ENV[variable] = @saved[variable] }
-    Offshoot.root = Dir.pwd
+    # Offshoot.setup moves into the checkout.
+    Dir.chdir(@directory)
+    Offshoot.root = @directory
   end
 
   def test_exports_nothing_worktree_specific_in_the_main_checkout
@@ -206,9 +209,26 @@ class OffshootTest < Minitest::Test
     with_repository do |main, _|
       Offshoot.root = main
 
-      exported = Dir.chdir(Dir.pwd) { Offshoot.setup }
+      exported = Offshoot.setup
 
       assert_equal({ "OFFSHOOT_SUFFIX" => "", "PORT" => "3000" }, exported)
+    end
+  end
+
+  def test_setup_refuses_to_run_outside_development_and_test
+    with_repository do |main, _|
+      Offshoot.root = main
+
+      %w[production staging].each do |env|
+        ENV["RAILS_ENV"] = env
+
+        assert_raises(Offshoot::Error) { Offshoot.setup }
+      end
+      assert_nil ENV["PORT"]
+
+      ENV["RAILS_ENV"] = "test"
+
+      assert_equal "3000", Offshoot.setup["PORT"]
     end
   end
 

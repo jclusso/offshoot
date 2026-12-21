@@ -5,7 +5,9 @@ module Offshoot
       defined?(::Mongoid) && ::Rails.root.join("config/mongoid.yml").file?
     end
 
-    def copy
+    # MongoDB creates a database the first time it's used, so one that
+    # exists says nothing. The copy always replaces it.
+    def copy(replace: true)
       source = main_databases("development").fetch("default")
       target = client.database.name
       puts "Copying #{source} to #{target}"

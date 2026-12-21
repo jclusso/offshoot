@@ -12,16 +12,16 @@ The main checkout runs exactly as it did before.
 
 ## Installation
 
-```ruby
-group :development, :test do
-  gem "offshoot"
-end
+```sh
+bundle add offshoot --group "development, test"
+bin/rails generate offshoot:install
 ```
 
-Add the worktree suffix to your development and test database names. Use the environment variable rather than a constant: Rails evaluates the whole file in production too, where the gem isn't loaded.
+The generator makes two changes, which you can also make by hand.
+
+It adds the worktree suffix to your development and test database names in `config/database.yml` or `config/mongoid.yml`. The suffix is empty in the main checkout:
 
 ```yaml
-# config/database.yml
 development:
   <<: *default
   database: shop_development<%= ENV["OFFSHOOT_SUFFIX"] %>
@@ -31,39 +31,35 @@ test:
   database: shop_test<%= ENV["OFFSHOOT_SUFFIX"] %>
 ```
 
-`config/mongoid.yml` takes the same suffix on each client's `database`.
+And it starts your server through the `offshoot` command in `bin/dev`, in place of the line that sets `PORT`:
 
-Call `Offshoot.setup` in `bin/dev` before the server starts. It starts your compose services and, in a new worktree, copies the main checkout's data.
-
-```ruby
-#!/usr/bin/env ruby
-require_relative "../config/boot"
-require "offshoot"
-
-Offshoot.setup
-puts "Serving #{Offshoot.url}"
-exec "./bin/rails", "server", *ARGV
+```sh
+exec bundle exec offshoot foreman start -f Procfile.dev "$@"
 ```
 
-Call it in `bin/setup` too, before `db:prepare`, so a new worktree gets a copy of the data instead of empty databases.
+`offshoot` sets the checkout up, then runs the command you give it with the worktree's port and other variables. It has to wrap the command because Rails reads `PORT` before it loads your app.
 
-`require "offshoot"` loads the bundle, so a program that isn't in it, such as foreman, has to start outside it. `Offshoot.setup` returns the variables it set, to pass along:
+`bin/setup` needs no change if it runs `db:prepare`, as the one Rails generates does: in a new worktree, `db:prepare` copies the main checkout's data first. An app without Active Record gets the step added:
 
 ```ruby
-env = Offshoot.setup
-url = Offshoot.url
-
-Bundler.with_unbundled_env do
-  puts "Serving #{url}"
-  exec env, "foreman", "start", "-f", "Procfile.dev", *ARGV
-end
+system! "bin/rails worktree:setup"
 ```
+
+### Development and test only
+
+Keep the gem in the development and test groups. Nothing your app runs in production refers to it: the database names read an environment variable that is unset there. If the gem is loaded anywhere else anyway, it does nothing. It only acts when `RAILS_ENV` is `development` or `test`, and its tasks that copy or drop data only run in development.
+
+## What runs when
+
+- **Every boot in development and test**, however the app was started: sets the worktree's variables, links the main checkout's secret, starts any Compose service that isn't running and renames the session cookie.
+- **`bin/dev`**, through the `offshoot` command: the same, plus it warns when a Compose service no longer matches your compose file, and runs `worktree:setup`.
+- **`worktree:setup`**, which `db:prepare` also runs: copies the main checkout's data into a new worktree, once, and cleans up after deleted worktrees.
 
 ## Ports
 
 The main checkout uses port 3000. Each worktree gets a slot number and uses 3000 plus its slot. Slots are kept in the repository's shared git directory, so every worktree sees the same assignments, and a deleted worktree's slot goes to the next new one. A slot is only given out when all of its ports are free. On WSL, ports Windows has reserved count as taken.
 
-`PORT` is set before the app boots. A `PORT` you set yourself is kept.
+A `PORT` you set yourself is kept.
 
 ## Redis
 
@@ -98,15 +94,15 @@ A worktree service must publish its port as `${VARIABLE:-default}`. In a worktre
 Redis.new(port: ENV.fetch("REDIS_PORT", 6380))
 ```
 
-`bin/dev` starts every service and warns when a running one no longer matches the compose file. In development and test, booting the app starts any service that isn't answering on its port, so `bin/rails test` works in a new worktree.
+Booting the app in development or test starts any service that isn't answering on its port, so `bin/rails test` works in a new worktree.
 
 When the database's port is published by a compose service, Offshoot runs `pg_dump` or `mongodump` inside that service's container. Otherwise it runs them on your machine, so install the PostgreSQL or MongoDB client tools.
 
 ## Copying data
 
-`bin/dev` copies the main checkout's data the first time it runs in a worktree. `bin/rails worktree:clone` copies it again, in place of what the worktree has.
+A worktree gets its copy the first time `bin/dev` or `db:prepare` runs in it. `bin/rails worktree:clone` copies again, in place of what the worktree has.
 
-- **PostgreSQL:** the primary development database is copied with `pg_dump` and `pg_restore`, which works while the main checkout's app is running. Then `db:prepare` runs this branch's migrations and creates the other databases empty, such as Solid Queue's.
+- **PostgreSQL:** the primary development database is copied with `pg_dump` and `pg_restore`, which works while the main checkout's app is running. Then `db:prepare` runs this branch's migrations and creates the other databases empty, such as Solid Queue's. A database the worktree already has is kept, so data you built there by hand is safe until you run `worktree:clone`.
 - **MongoDB:** the default client's development database is copied with `mongodump` and `mongorestore`. Then every model's collections and indexes are created, for the ones this branch adds.
 - **Files:** the main checkout's `storage/` folder is copied. On APFS, or a Linux filesystem with reflinks, the copy takes no extra space until a file changes.
 
@@ -122,7 +118,7 @@ cookies.signed.permanent["session_id#{ENV["OFFSHOOT_SUFFIX"]}"] = { value: sessi
 
 ## Cleaning up
 
-`bin/dev` and `bin/setup` drop the databases and compose projects of worktrees that no longer exist, and run your `prune` steps. To do it by hand:
+`bin/dev` and `db:prepare` drop the databases and compose projects of worktrees that no longer exist, and run your `prune` steps. To do it by hand:
 
 ```sh
 bin/rails worktree:prune

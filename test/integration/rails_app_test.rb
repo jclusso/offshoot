@@ -22,33 +22,60 @@ class RailsAppTest < Minitest::Test
     end
   end
 
-  def test_copies_the_main_checkouts_database_and_prunes_it_after_the_worktree_is_gone
-    skip "PostgreSQL isn't running" unless system("pg_isready", "-q", out: File::NULL, err: File::NULL)
+  def test_db_prepare_copies_the_main_checkouts_data_into_a_new_worktree_once
+    with_databases do |prefix, main, worktree|
+      name = Offshoot::Git.name_for(worktree)
+      copy = "#{prefix}_development_#{name}"
+      marker = File.join(worktree, "tmp/offshoot_copied_#{name}")
 
-    prefix = "offshoot_#{SecureRandom.hex(4)}"
-    with_repository(app_files(prefix)) do |main, worktree|
-      psql("CREATE DATABASE #{prefix}_development")
-      psql("CREATE TABLE notes (body text); INSERT INTO notes VALUES ('from main')", "#{prefix}_development")
-      FileUtils.mkdir_p(File.join(main, "storage"))
-      File.write(File.join(main, "storage/upload.txt"), "upload")
-      copy = "#{prefix}_development_#{Offshoot::Git.name_for(worktree)}"
+      rails(worktree, "db:prepare", "RAILS_ENV" => "test")
 
-      rails(worktree, "worktree:clone")
+      refute_includes databases, copy
+      refute File.exist?(marker)
+
+      rails(worktree, "db:prepare")
 
       assert_equal "from main", psql("SELECT body FROM notes", copy).strip
       assert_equal "upload", File.read(File.join(worktree, "storage/upload.txt"))
-      assert File.exist?(File.join(worktree, "tmp/offshoot_copied_#{Offshoot::Git.name_for(worktree)}"))
+      assert File.exist?(marker)
 
+      psql("INSERT INTO notes VALUES ('added later')", "#{prefix}_development")
+      rails(worktree, "db:prepare")
+
+      assert_equal "1", psql("SELECT count(*) FROM notes", copy).strip
+
+      rails(worktree, "worktree:clone")
+
+      assert_equal "2", psql("SELECT count(*) FROM notes", copy).strip
+    end
+  end
+
+  def test_keeps_a_database_the_worktree_already_has
+    with_databases do |prefix, _, worktree|
+      copy = "#{prefix}_development_#{Offshoot::Git.name_for(worktree)}"
+      psql("CREATE DATABASE #{copy}")
+      psql("CREATE TABLE notes (body text); INSERT INTO notes VALUES ('made here')", copy)
+
+      output = rails(worktree, "worktree:setup")
+
+      assert_match "Keeping #{copy}", output
+      assert_equal "made here", psql("SELECT body FROM notes", copy).strip
+    end
+  end
+
+  def test_prunes_a_deleted_worktrees_databases_and_nothing_else
+    with_databases do |prefix, main, worktree|
+      copy = "#{prefix}_development_#{Offshoot::Git.name_for(worktree)}"
+      rails(worktree, "worktree:setup")
       # Named like a worktree's copy, but not by Offshoot.
       psql("CREATE DATABASE #{prefix}_development_backup_abcdef")
       git("-C", main, "worktree", "remove", "--force", worktree)
-      rails(main, "worktree:prune")
+
+      rails(main, "worktree:setup")
 
       refute_includes databases, copy
       assert_includes databases, "#{prefix}_development"
       assert_includes databases, "#{prefix}_development_backup_abcdef"
-    ensure
-      databases.grep(/\A#{prefix}/).each { |database| psql("DROP DATABASE #{database} WITH (FORCE)") }
     end
   end
 
@@ -107,10 +134,28 @@ class RailsAppTest < Minitest::Test
     JSON.parse(output.lines.last)
   end
 
-  def rails(root, task)
+  # A repository whose main checkout has a development database with one
+  # note and one stored file.
+  def with_databases
+    skip "PostgreSQL isn't running" unless system("pg_isready", "-q", out: File::NULL, err: File::NULL)
+
+    prefix = "offshoot_#{SecureRandom.hex(4)}"
+    with_repository(app_files(prefix)) do |main, worktree|
+      psql("CREATE DATABASE #{prefix}_development")
+      psql("CREATE TABLE notes (body text); INSERT INTO notes VALUES ('from main')", "#{prefix}_development")
+      FileUtils.mkdir_p(File.join(main, "storage"))
+      File.write(File.join(main, "storage/upload.txt"), "upload")
+      yield prefix, main, worktree
+    ensure
+      databases.grep(/\A#{prefix}/).each { |database| psql("DROP DATABASE #{database} WITH (FORCE)") }
+    end
+  end
+
+  def rails(root, task, env = {})
     script = "require 'bundler/setup'; require 'rake'; load 'Rakefile'; Rake::Task[#{task.inspect}].invoke"
-    _, error, status = Open3.capture3(environment, "ruby", "-e", script, chdir: root)
+    output, error, status = Open3.capture3(environment.merge(env), "ruby", "-e", script, chdir: root)
     assert status.success?, error
+    output
   end
 
   def psql(sql, database = "postgres")

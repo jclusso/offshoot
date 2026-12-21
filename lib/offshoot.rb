@@ -22,6 +22,7 @@ module Offshoot
   STORAGE = "storage".freeze
   # Read by database.yml, mongoid.yml and the app's own config.
   VARIABLES = %w[OFFSHOOT_NAME OFFSHOOT_SUFFIX].freeze
+  ENVIRONMENTS = %w[development test].freeze
   # The Redis clients that read REDIS_URL when given no URL.
   REDIS_GEMS = %w[redis-client redis].freeze
 
@@ -34,6 +35,11 @@ module Offshoot
       @root = path.to_s
       @name = @main_checkout = @slot = @configuration = @configuration_loaded = nil
       remove_instance_variable(:@compose) if defined?(@compose)
+    end
+
+    # Offshoot does nothing anywhere else, whichever Gemfile group it's in.
+    def local?
+      ENVIRONMENTS.include?(ENV["RAILS_ENV"] || ENV["RACK_ENV"] || "development")
     end
 
     def worktree?
@@ -115,24 +121,56 @@ module Offshoot
       Files.link(File.join(main_checkout, SECRET), File.join(root, SECRET)) if worktree?
     end
 
-    # Run by bin/dev and bin/setup before anything else. Returns the
-    # variables it set, for starting a program outside the bundle.
+    # Everything that has to happen before the app starts, run by the
+    # offshoot command. Returns the variables it set.
     def setup
+      raise Error, "Offshoot only runs in development and test." unless local?
+
       Dir.chdir(root)
       before = ENV.to_h
       export
       exported = ENV.to_h.reject { |variable, value| before[variable] == value }
       link_secret
       compose&.start(name)
-      # Left alone, deleted worktrees' data piles up until a service runs
-      # out of room. A failed cleanup is tried again next time.
-      if deleted.any? && !system(File.join(root, "bin/rails"), "worktree:prune")
-        warn "Could not clean up after deleted worktrees. Run `bin/rails worktree:prune` to see why."
-      end
-      if worktree? && !File.exist?(copied_marker)
-        system(File.join(root, "bin/rails"), "worktree:clone", exception: true)
-      end
+      system(File.join(root, "bin/rails"), "worktree:setup", exception: true) if copy_pending? || deleted.any?
       exported
+    end
+
+    # The offshoot command: sets up, then runs a command, such as the one
+    # that starts the server, with the worktree's variables. The command
+    # runs outside the bundle, as it would from a shell script.
+    def run(command)
+      env = setup
+      return if command.empty?
+
+      puts "App URL: #{url}"
+      $stdout.flush
+      if defined?(Bundler) && Bundler.respond_to?(:with_unbundled_env)
+        Bundler.with_unbundled_env { exec(env, *command) }
+      else
+        exec(env, *command)
+      end
+    end
+
+    # What needs the app loaded, run by worktree:setup: cleans up after
+    # deleted worktrees and copies the main checkout's data into a new one.
+    def prepare
+      return if @copying
+
+      if deleted.any?
+        begin
+          prune
+        rescue StandardError => e
+          # Left alone, deleted worktrees' data piles up until a service
+          # runs out of room, but it shouldn't keep this worktree from starting.
+          warn "Could not clean up after deleted worktrees: #{e.message}"
+        end
+      end
+      copy(replace: false) if copy_pending?
+    end
+
+    def copy_pending?
+      worktree? && !File.exist?(copied_marker)
     end
 
     # Named per path, so a moved worktree copies its data again.
@@ -141,18 +179,21 @@ module Offshoot
     end
 
     # Copies the main checkout's files and development databases into this
-    # worktree, in place of what it has.
-    def copy
+    # worktree. With replace, in place of what it has.
+    def copy(replace: true)
       raise Error, "Run this inside a worktree." unless worktree?
 
       load_configuration
+      @copying = true
       FileUtils.rm_f(copied_marker)
-      puts "Copying #{STORAGE}" if Files.copy(File.join(main_checkout, STORAGE), File.join(root, STORAGE), replace: true)
-      stores.each(&:copy)
+      puts "Copying #{STORAGE}" if Files.copy(File.join(main_checkout, STORAGE), File.join(root, STORAGE), replace:)
+      stores.each { |store| store.copy(replace:) }
       configuration.after_copy_hooks.each(&:call)
       # Marks the copy finished so an interrupted one is retried.
       FileUtils.mkdir_p(File.dirname(copied_marker))
       FileUtils.touch(copied_marker)
+    ensure
+      @copying = false
     end
 
     # The names Offshoot gave to worktrees that git no longer lists. Names

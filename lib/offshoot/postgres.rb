@@ -8,19 +8,21 @@ module Offshoot
       defined?(::ActiveRecord::Base) && ::Rails.application.config.paths["config/database"].existent.any?
     end
 
-    def copy
+    # Without replace, a database the worktree already has is kept.
+    def copy(replace:)
       source = primary(main_configurations)
       target = primary(::ActiveRecord::Base.configurations)
       if target && source && postgres?(target)
-        puts "Copying #{source.database} to #{target.database}"
-        copy_database(runner(target), source.database, target.database)
+        copy_primary(runner(target), source.database, target.database, replace)
       elsif target && !target.adapter.start_with?("sqlite")
         # SQLite databases in storage/ were copied with the files.
         puts "Offshoot only copies PostgreSQL databases, so #{target.database} starts empty."
       end
 
-      # Runs this branch's migrations and creates the databases that weren't copied.
-      ::Rake::Task["db:prepare"].invoke
+      # Runs this branch's migrations and creates the databases that weren't
+      # copied. Not the db:prepare task, which may be what is running this.
+      ::Rake::Task["db:load_config"].invoke
+      ::ActiveRecord::Tasks::DatabaseTasks.prepare_all
     end
 
     def prune(gone)
@@ -40,6 +42,18 @@ module Offshoot
 
     private
 
+    def copy_primary(runner, source, target, replace)
+      existing = databases(runner)
+      if !existing.include?(source)
+        puts "#{source} doesn't exist, so #{target} starts empty."
+      elsif existing.include?(target) && !replace
+        puts "Keeping #{target}. Run `bin/rails worktree:clone` to replace it with a copy of #{source}."
+      else
+        puts "Copying #{source} to #{target}"
+        copy_database(runner, source, target)
+      end
+    end
+
     def copy_database(runner, source, target)
       drop(runner, target)
       runner.run("createdb", target)
@@ -47,10 +61,10 @@ module Offshoot
         ["pg_dump", "--format=custom", source],
         ["pg_restore", "--no-owner", "--no-acl", "--dbname=#{target}"]
       )
-    rescue StandardError
-      # A half copy would pass for a finished one.
-      drop(runner, target)
-      raise
+      copied = true
+    ensure
+      # A half copy would pass for a finished one, even after an interrupt.
+      drop(runner, target) unless copied
     end
 
     def databases(runner)

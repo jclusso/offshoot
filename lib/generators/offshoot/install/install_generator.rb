@@ -1,0 +1,109 @@
+require "rails/generators"
+
+module Offshoot
+  module Generators
+    # Makes the two changes an app needs: the worktree suffix on its
+    # development and test database names, and bin/dev starting through
+    # the offshoot command.
+    class InstallGenerator < ::Rails::Generators::Base
+      SUFFIX = '<%= ENV["OFFSHOOT_SUFFIX"] %>'.freeze
+      CONFIGS = %w[config/database.yml config/mongoid.yml].freeze
+      ENVIRONMENTS = %w[development test].freeze
+      SETUP_ANCHOR = /^( *)puts "\\n== Removing old logs and tempfiles =="/
+
+      desc "Sets this app up to run several git worktrees at once"
+
+      def suffix_database_names
+        CONFIGS.each { |file| suffix_databases(file) if exist?(file) }
+      end
+
+      # The port has to be set before the server starts, which is before
+      # the app, and so the gem, is loaded.
+      def start_through_offshoot
+        return manual("bin/dev", "start your server with `bundle exec offshoot <command>`") unless exist?("bin/dev")
+
+        content = read("bin/dev")
+        if content.include?("offshoot")
+          say_status :identical, "bin/dev"
+        elsif content.match?(/^exec foreman /)
+          # Offshoot sets PORT: 3000 in the main checkout, its own in a worktree.
+          gsub_file "bin/dev", /^# Default to port 3000 if not specified\n/, ""
+          gsub_file "bin/dev", /^export PORT="\$\{PORT:-3000\}"\n\n?/, ""
+          gsub_file "bin/dev", /^exec foreman /, "exec bundle exec offshoot foreman "
+        elsif content.include?('exec "./bin/rails", "server"')
+          gsub_file "bin/dev", 'exec "./bin/rails", "server"', 'exec "bundle", "exec", "offshoot", "./bin/rails", "server"'
+        else
+          manual("bin/dev", "start your server with `bundle exec offshoot <command>`")
+        end
+      end
+
+      # Active Record apps get their copy from db:prepare. Others have no
+      # such step in bin/setup, so they get one.
+      def set_up_without_active_record
+        return if exist?("config/database.yml") || !exist?("bin/setup")
+
+        content = read("bin/setup")
+        if content.include?("worktree:setup")
+          say_status :identical, "bin/setup"
+        elsif content.match?(SETUP_ANCHOR)
+          gsub_file "bin/setup", SETUP_ANCHOR do |anchor|
+            indent = anchor[/\A */]
+            %(#{indent}puts "\\n== Preparing worktree =="\n#{indent}system! "bin/rails worktree:setup"\n\n#{anchor})
+          end
+        else
+          manual("bin/setup", 'add `system! "bin/rails worktree:setup"`')
+        end
+      end
+
+      def show_what_is_left
+        manuals.each { |file, step| say_status :manual, "#{file}: #{step}", :yellow }
+        say "\nTo give each worktree its own copy of a Compose service, add `x-offshoot: { worktree: [redis] }` to compose.yaml."
+      end
+
+      private
+
+      def exist?(file)
+        File.exist?(File.join(destination_root, file))
+      end
+
+      def read(file)
+        File.read(File.join(destination_root, file))
+      end
+
+      def manuals
+        @manuals ||= []
+      end
+
+      def manual(file, step)
+        manuals << [file, step]
+      end
+
+      # Adds the suffix after the literal start of each development and test
+      # database name, so anything after it, such as a parallel test
+      # worker's number, stays last.
+      def suffix_databases(file)
+        section = nil
+        found = changed = false
+        lines = read(file).lines.map do |line|
+          section = line[/\A(\w+):/, 1] || section
+          next line unless ENVIRONMENTS.include?(section) && line.match?(/\A\s+database:/)
+
+          found = true
+          # SQLite files live in the checkout, so they're already separate.
+          next line if line.include?("sqlite") || line.include?("OFFSHOOT_SUFFIX")
+
+          suffixed = line.sub(/\A(\s+database:\s*["']?)([\w-]+)/) { "#{$1}#{$2}#{SUFFIX}" }
+          manual(file, "add #{SUFFIX} to `#{line.strip}`") if suffixed == line
+          changed ||= suffixed != line
+          suffixed
+        end
+
+        manual(file, "add #{SUFFIX} to the development and test database names") unless found
+        return unless changed
+
+        File.write(File.join(destination_root, file), lines.join)
+        say_status :insert, file
+      end
+    end
+  end
+end
