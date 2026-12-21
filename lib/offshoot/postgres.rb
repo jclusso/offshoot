@@ -5,7 +5,7 @@ module Offshoot
     ADAPTERS = %w[postgresql postgis].freeze
 
     def self.applies?
-      defined?(::ActiveRecord::Base) && ::Rails.application.config.paths["config/database"].existent.any?
+      defined?(::ActiveRecord::Base) && ::Rails.application.config.paths['config/database'].existent.any?
     end
 
     # Without replace, a database the worktree already has is kept.
@@ -14,14 +14,14 @@ module Offshoot
       target = primary(::ActiveRecord::Base.configurations)
       if target && source && postgres?(target)
         copy_primary(runner(target), source.database, target.database, replace)
-      elsif target && !target.adapter.start_with?("sqlite")
+      elsif target && !target.adapter.start_with?('sqlite')
         # SQLite databases in storage/ were copied with the files.
         puts "Offshoot only copies PostgreSQL databases, so #{target.database} starts empty."
       end
 
       # Runs this branch's migrations and creates the databases that weren't
       # copied. Not the db:prepare task, which may be what is running this.
-      ::Rake::Task["db:load_config"].invoke
+      ::Rake::Task['db:load_config'].invoke
       ::ActiveRecord::Tasks::DatabaseTasks.prepare_all
     end
 
@@ -52,10 +52,10 @@ module Offshoot
     end
 
     def copy_database(runner, source, target)
-      runner.run("createdb", target)
+      runner.run('createdb', target)
       runner.pipe(
-        ["pg_dump", "--format=custom", source],
-        ["pg_restore", "--no-owner", "--no-acl", "--dbname=#{target}"]
+        ['pg_dump', '--format=custom', source],
+        ['pg_restore', '--no-owner', '--no-acl', "--dbname=#{target}"]
       )
       copied = true
     ensure
@@ -65,13 +65,13 @@ module Offshoot
 
     def databases(runner)
       runner.read(
-        "psql", "--dbname=postgres", "--no-psqlrc", "--tuples-only", "--no-align",
-        "--command=SELECT datname FROM pg_database"
+        'psql', '--dbname=postgres', '--no-psqlrc', '--tuples-only', '--no-align',
+        '--command=SELECT datname FROM pg_database'
       ).split("\n")
     end
 
     def drop(runner, database)
-      runner.run("dropdb", "--if-exists", "--force", database)
+      runner.run('dropdb', '--if-exists', '--force', database)
     end
 
     # The configuration as the named worktree reads it, or the main
@@ -90,8 +90,8 @@ module Offshoot
     end
 
     def primary(configurations)
-      configurations.configs_for(env_name: "development", name: "primary") ||
-        configurations.configs_for(env_name: "development").first
+      configurations.configs_for(env_name: 'development', name: 'primary') ||
+        configurations.configs_for(env_name: 'development').first
     end
 
     def postgres?(config)
@@ -100,12 +100,12 @@ module Offshoot
 
     def runner(config)
       options = config.configuration_hash
-      env = { "PGUSER" => options[:username], "PGPASSWORD" => options[:password] }.compact
+      env = { 'PGUSER' => options[:username], 'PGPASSWORD' => options[:password] }.compact
       service, target = Databases.service_for(options[:host], Integer(options[:port] || 5432))
       if service
-        Runner.new(env: env.merge("PGPORT" => target.to_s), prefix: Offshoot.compose.exec(service))
+        Runner.new(env: env.merge('PGPORT' => target.to_s), prefix: Offshoot.compose.exec(service))
       else
-        Runner.new(env: env.merge({ "PGHOST" => options[:host], "PGPORT" => options[:port]&.to_s }.compact))
+        Runner.new(env: env.merge({ 'PGHOST' => options[:host], 'PGPORT' => options[:port]&.to_s }.compact))
       end
     end
   end

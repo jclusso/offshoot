@@ -1,15 +1,15 @@
-require "fileutils"
+require 'fileutils'
 
-require_relative "offshoot/version"
-require_relative "offshoot/configuration"
-require_relative "offshoot/git"
-require_relative "offshoot/registry"
-require_relative "offshoot/compose"
-require_relative "offshoot/files"
-require_relative "offshoot/runner"
-require_relative "offshoot/databases"
-require_relative "offshoot/postgres"
-require_relative "offshoot/mongo"
+require_relative 'offshoot/version'
+require_relative 'offshoot/configuration'
+require_relative 'offshoot/git'
+require_relative 'offshoot/registry'
+require_relative 'offshoot/compose'
+require_relative 'offshoot/files'
+require_relative 'offshoot/runner'
+require_relative 'offshoot/databases'
+require_relative 'offshoot/postgres'
+require_relative 'offshoot/mongo'
 
 # Gives each git worktree of a Rails app its own development data, ports and
 # services, so several can run at once. In the main checkout it changes
@@ -18,8 +18,8 @@ module Offshoot
   class Error < StandardError; end
 
   BASE_PORT = 3000
-  SECRET = "tmp/local_secret.txt".freeze
-  STORAGE = "storage".freeze
+  SECRET = 'tmp/local_secret.txt'.freeze
+  STORAGE = 'storage'.freeze
   # Read by database.yml, mongoid.yml and the app's own config.
   VARIABLES = %w[OFFSHOOT_NAME OFFSHOOT_SUFFIX].freeze
   ENVIRONMENTS = %w[development test].freeze
@@ -28,7 +28,7 @@ module Offshoot
 
   class << self
     def root
-      @root ||= File.dirname(File.expand_path(ENV.fetch("BUNDLE_GEMFILE", "Gemfile")))
+      @root ||= File.dirname(File.expand_path(ENV.fetch('BUNDLE_GEMFILE', 'Gemfile')))
     end
 
     def root=(path)
@@ -39,7 +39,7 @@ module Offshoot
 
     # Offshoot does nothing anywhere else, whichever Gemfile group it's in.
     def local?
-      ENVIRONMENTS.include?(ENV["RAILS_ENV"] || ENV["RACK_ENV"] || "development")
+      ENVIRONMENTS.include?(ENV['RAILS_ENV'] || ENV['RACK_ENV'] || 'development')
     end
 
     def worktree?
@@ -52,7 +52,7 @@ module Offshoot
     end
 
     def suffix
-      name ? "_#{name}" : ""
+      name ? "_#{name}" : ''
     end
 
     def main_checkout
@@ -67,7 +67,7 @@ module Offshoot
     end
 
     def registry
-      Registry.new(File.join(Git.common_dir(root), "offshoot.json"))
+      Registry.new(File.join(Git.common_dir(root), 'offshoot.json'))
     end
 
     # Also records the worktree's name, so worktree:prune can find its data.
@@ -88,7 +88,7 @@ module Offshoot
     end
 
     def url
-      "http://localhost:#{ENV.fetch("PORT") { port }}"
+      "http://localhost:#{ENV.fetch('PORT') { port }}"
     end
 
     # nil in the main checkout
@@ -100,13 +100,13 @@ module Offshoot
     # A PORT, service port or REDIS_URL that's already set is kept.
     def export
       load_configuration
-      ENV["OFFSHOOT_NAME"] = name
-      ENV["OFFSHOOT_SUFFIX"] = suffix
-      ENV["PORT"] ||= port.to_s
+      ENV['OFFSHOOT_NAME'] = name
+      ENV['OFFSHOOT_SUFFIX'] = suffix
+      ENV['PORT'] ||= port.to_s
       return unless worktree?
 
       compose&.worktree_ports&.each { |variable, base| ENV[variable] ||= (base + slot).to_s }
-      ENV["REDIS_URL"] ||= redis_url if redis?
+      ENV['REDIS_URL'] ||= redis_url if redis?
       configuration.export_hooks.each { |hook| hook.call(worktree) }
     end
 
@@ -114,8 +114,8 @@ module Offshoot
     # the main checkout for nil.
     def reading_as(name)
       saved = ENV.to_h.slice(*VARIABLES)
-      ENV["OFFSHOOT_NAME"] = name
-      ENV["OFFSHOOT_SUFFIX"] = name ? "_#{name}" : ""
+      ENV['OFFSHOOT_NAME'] = name
+      ENV['OFFSHOOT_SUFFIX'] = name ? "_#{name}" : ''
       yield
     ensure
       VARIABLES.each { |variable| ENV[variable] = saved[variable] }
@@ -131,16 +131,16 @@ module Offshoot
     # Everything that has to happen before the app starts, run by the
     # offshoot command. Returns the variables it set.
     def setup
-      raise Error, "Offshoot only runs in development and test." unless local?
+      raise Error, 'Offshoot only runs in development and test.' unless local?
 
       Dir.chdir(root)
       before = ENV.to_h
-      ENV["PORT"] ||= free_port.to_s if worktree?
+      ENV['PORT'] ||= free_port.to_s if worktree?
       export
       exported = ENV.to_h.reject { |variable, value| before[variable] == value }
       link_secret
       compose&.start(name)
-      system(File.join(root, "bin/rails"), "worktree:setup", exception: true) if copy_pending? || deleted.any?
+      system(File.join(root, 'bin/rails'), 'worktree:setup', exception: true) if copy_pending? || deleted.any?
       exported
     end
 
@@ -183,13 +183,13 @@ module Offshoot
 
     # Named per path, so a moved worktree copies its data again.
     def copied_marker
-      File.join(root, "tmp", "offshoot_copied#{suffix}")
+      File.join(root, 'tmp', "offshoot_copied#{suffix}")
     end
 
     # Copies the main checkout's files and development databases into this
     # worktree. With replace, in place of what it has.
     def copy(replace: true)
-      raise Error, "Run this inside a worktree." unless worktree?
+      raise Error, 'Run this inside a worktree.' unless worktree?
 
       load_configuration
       @copying = true
@@ -216,7 +216,7 @@ module Offshoot
     def prune
       load_configuration
       gone = deleted
-      return puts("No deleted worktrees to clean up.") if gone.empty?
+      return puts('No deleted worktrees to clean up.') if gone.empty?
 
       stale = ->(name) { gone.include?(name) }
       stores.each { |store| store.prune(gone) }
@@ -259,10 +259,10 @@ module Offshoot
       return if @configuration_loaded
 
       @configuration_loaded = true
-      path = File.join(root, "config/offshoot.rb")
+      path = File.join(root, 'config/offshoot.rb')
       load path if File.exist?(path)
     end
   end
 end
 
-require_relative "offshoot/railtie" if defined?(Rails::Railtie)
+require_relative 'offshoot/railtie' if defined?(Rails::Railtie)

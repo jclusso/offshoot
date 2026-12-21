@@ -2,20 +2,20 @@ module Offshoot
   # Copies the main checkout's default Mongoid database with mongodump.
   class Mongo
     def self.applies?
-      defined?(::Mongoid) && ::Rails.root.join("config/mongoid.yml").file?
+      defined?(::Mongoid) && ::Rails.root.join('config/mongoid.yml').file?
     end
 
     # MongoDB creates a database the first time it's used, so one that
     # exists says nothing. The copy always replaces it.
-    def copy(replace: true)
-      source = databases("development", nil).fetch("default")
+    def copy(**)
+      source = databases('development', nil).fetch('default')
       target = client.database.name
       puts "Copying #{source} to #{target}"
       client.use(target).database.drop
       begin
         runner.pipe(
-          ["mongodump", "--quiet", *connection, "--archive", "--db=#{source}"],
-          ["mongorestore", "--quiet", *connection, "--archive", "--nsFrom=#{source}.*", "--nsTo=#{target}.*"]
+          ['mongodump', '--quiet', *connection, '--archive', "--db=#{source}"],
+          ['mongorestore', '--quiet', *connection, '--archive', "--nsFrom=#{source}.*", "--nsTo=#{target}.*"]
         )
       rescue StandardError
         # A half copy would pass for a finished one.
@@ -55,11 +55,11 @@ module Offshoot
     # the main checkout's for nil.
     def databases(env, name)
       config = Offshoot.reading_as(name) do
-        ::Mongoid::Config::Environment.load_yaml(::Rails.root.join("config/mongoid.yml"), env)
+        ::Mongoid::Config::Environment.load_yaml(::Rails.root.join('config/mongoid.yml'), env)
       end
-      clients = config&.fetch("clients", nil) || {}
+      clients = config&.fetch('clients', nil) || {}
       clients.to_h do |client, options|
-        [client, options["database"] || ::Mongo::URI.get(options["uri"]).database]
+        [client, options['database'] || ::Mongo::URI.get(options['uri']).database]
       end
     end
 
@@ -80,7 +80,7 @@ module Offshoot
     end
 
     def connection
-      host, port = service.empty? ? [address.host, address.port] : ["127.0.0.1", service.last]
+      host, port = service.empty? ? [address.host, address.port] : ['127.0.0.1', service.last]
       options = client.options
       args = ["--host=#{host}", "--port=#{port}"]
       args += ["--username=#{options[:user]}", "--password=#{options[:password]}"] if options[:user]

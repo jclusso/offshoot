@@ -1,4 +1,4 @@
-require "test_helper"
+require 'test_helper'
 
 class OffshootTest < Minitest::Test
   VARIABLES = %w[OFFSHOOT_NAME OFFSHOOT_SUFFIX PORT REDIS_PORT REDIS_URL SEARCH_PREFIX RAILS_ENV RACK_ENV].freeze
@@ -21,15 +21,15 @@ class OffshootTest < Minitest::Test
       Offshoot.root = main
       Offshoot.export
 
-      assert_nil ENV["OFFSHOOT_NAME"]
-      assert_equal "", ENV["OFFSHOOT_SUFFIX"]
-      assert_equal "3000", ENV["PORT"]
+      assert_nil ENV['OFFSHOOT_NAME']
+      assert_equal '', ENV['OFFSHOOT_SUFFIX']
+      assert_equal '3000', ENV['PORT']
     end
   end
 
   def test_exports_a_worktrees_name_and_ports
     with_repository do |main, worktree|
-      File.write(File.join(worktree, "compose.yaml"), <<~YAML)
+      File.write(File.join(worktree, 'compose.yaml'), <<~YAML)
         x-offshoot:
           worktree: [redis]
         services:
@@ -41,13 +41,13 @@ class OffshootTest < Minitest::Test
       Offshoot.export
 
       name = Offshoot::Git.name_for(worktree)
-      registry = JSON.parse(File.read(File.join(main, ".git/offshoot.json")))
-      slot = registry.fetch("slots").fetch(worktree)
-      assert_equal [name], registry.fetch("names")
-      assert_equal name, ENV["OFFSHOOT_NAME"]
-      assert_equal "_#{name}", ENV["OFFSHOOT_SUFFIX"]
-      assert_equal (3000 + slot).to_s, ENV["PORT"]
-      assert_equal (46_000 + slot).to_s, ENV["REDIS_PORT"]
+      registry = JSON.parse(File.read(File.join(main, '.git/offshoot.json')))
+      slot = registry.fetch('slots').fetch(worktree)
+      assert_equal [name], registry.fetch('names')
+      assert_equal name, ENV['OFFSHOOT_NAME']
+      assert_equal "_#{name}", ENV['OFFSHOOT_SUFFIX']
+      assert_equal (3000 + slot).to_s, ENV['PORT']
+      assert_equal (46_000 + slot).to_s, ENV['REDIS_PORT']
     end
   end
 
@@ -57,13 +57,13 @@ class OffshootTest < Minitest::Test
 
       with_redis_gem { Offshoot.export }
 
-      assert_equal "redis://localhost:6379/#{Offshoot.slot}", ENV["REDIS_URL"]
+      assert_equal "redis://localhost:6379/#{Offshoot.slot}", ENV['REDIS_URL']
     end
   end
 
   def test_points_redis_at_a_worktrees_own_compose_redis
     with_repository do |_, worktree|
-      File.write(File.join(worktree, "compose.yaml"), <<~YAML)
+      File.write(File.join(worktree, 'compose.yaml'), <<~YAML)
         x-offshoot:
           worktree: [cache]
         services:
@@ -75,7 +75,7 @@ class OffshootTest < Minitest::Test
 
       with_redis_gem { Offshoot.export }
 
-      assert_equal "redis://localhost:#{46_100 + Offshoot.slot}/0", ENV["REDIS_URL"]
+      assert_equal "redis://localhost:#{46_100 + Offshoot.slot}/0", ENV['REDIS_URL']
     end
   end
 
@@ -84,28 +84,28 @@ class OffshootTest < Minitest::Test
       Offshoot.root = worktree
       Offshoot.export
 
-      assert_nil ENV["REDIS_URL"]
+      assert_nil ENV['REDIS_URL']
 
       Offshoot.root = main
       with_redis_gem { Offshoot.export }
 
-      assert_nil ENV["REDIS_URL"]
+      assert_nil ENV['REDIS_URL']
     end
   end
 
   def test_keeps_a_redis_url_set_by_hand
     with_repository do |_, worktree|
       Offshoot.root = worktree
-      ENV["REDIS_URL"] = "redis://cache.internal:6379/4"
+      ENV['REDIS_URL'] = 'redis://cache.internal:6379/4'
 
       with_redis_gem { Offshoot.export }
 
-      assert_equal "redis://cache.internal:6379/4", ENV["REDIS_URL"]
+      assert_equal 'redis://cache.internal:6379/4', ENV['REDIS_URL']
     end
   end
 
   def test_runs_export_hooks_in_a_worktree
-    with_repository("config/offshoot.rb" => <<~RUBY) do |main, worktree|
+    with_repository('config/offshoot.rb' => <<~RUBY) do |main, worktree|
       Offshoot.configure do |config|
         config.export { |worktree| ENV["SEARCH_PREFIX"] = "search_\#{worktree.name}_\#{worktree.slot}" }
       end
@@ -113,24 +113,24 @@ class OffshootTest < Minitest::Test
       Offshoot.root = worktree
       Offshoot.export
 
-      assert_equal "search_#{Offshoot.name}_#{Offshoot.slot}", ENV["SEARCH_PREFIX"]
+      assert_equal "search_#{Offshoot.name}_#{Offshoot.slot}", ENV['SEARCH_PREFIX']
 
-      ENV.delete("SEARCH_PREFIX")
+      ENV.delete('SEARCH_PREFIX')
       Offshoot.root = main
       Offshoot.export
 
-      assert_nil ENV["SEARCH_PREFIX"]
+      assert_nil ENV['SEARCH_PREFIX']
     end
   end
 
   def test_keeps_a_port_set_by_hand
     with_repository do |_, worktree|
       Offshoot.root = worktree
-      ENV["PORT"] = "4321"
+      ENV['PORT'] = '4321'
 
       Offshoot.export
 
-      assert_equal "4321", ENV["PORT"]
+      assert_equal '4321', ENV['PORT']
     end
   end
 
@@ -139,19 +139,19 @@ class OffshootTest < Minitest::Test
       Offshoot.root = worktree
       Offshoot.export
 
-      main = Offshoot.reading_as(nil) { ENV.values_at("OFFSHOOT_NAME", "OFFSHOOT_SUFFIX") }
-      other = Offshoot.reading_as("other_abc123") { ENV.values_at("OFFSHOOT_NAME", "OFFSHOOT_SUFFIX") }
+      main = Offshoot.reading_as(nil) { ENV.values_at('OFFSHOOT_NAME', 'OFFSHOOT_SUFFIX') }
+      other = Offshoot.reading_as('other_abc123') { ENV.values_at('OFFSHOOT_NAME', 'OFFSHOOT_SUFFIX') }
 
-      assert_equal [nil, ""], main
+      assert_equal [nil, ''], main
       assert_equal %w[other_abc123 _other_abc123], other
-      assert_equal "_#{Offshoot.name}", ENV["OFFSHOOT_SUFFIX"]
+      assert_equal "_#{Offshoot.name}", ENV['OFFSHOOT_SUFFIX']
     end
   end
 
   def test_links_the_main_checkouts_secret
     with_repository do |main, worktree|
-      FileUtils.mkdir_p(File.join(main, "tmp"))
-      File.write(File.join(main, Offshoot::SECRET), "secret")
+      FileUtils.mkdir_p(File.join(main, 'tmp'))
+      File.write(File.join(main, Offshoot::SECRET), 'secret')
       Offshoot.root = worktree
 
       Offshoot.link_secret
@@ -162,8 +162,8 @@ class OffshootTest < Minitest::Test
 
   def test_links_nothing_in_the_main_checkout
     with_repository do |main, _|
-      FileUtils.mkdir_p(File.join(main, "tmp"))
-      File.write(File.join(main, Offshoot::SECRET), "secret")
+      FileUtils.mkdir_p(File.join(main, 'tmp'))
+      File.write(File.join(main, Offshoot::SECRET), 'secret')
       Offshoot.root = main
 
       refute Offshoot.link_secret
@@ -180,7 +180,7 @@ class OffshootTest < Minitest::Test
 
       assert_empty Offshoot.deleted
 
-      git("-C", main, "worktree", "remove", "--force", worktree)
+      git('-C', main, 'worktree', 'remove', '--force', worktree)
 
       assert_equal [name], Offshoot.deleted
     end
@@ -202,7 +202,7 @@ class OffshootTest < Minitest::Test
 
       out, = capture_io { Offshoot.prune }
 
-      assert_match "No deleted worktrees", out
+      assert_match 'No deleted worktrees', out
       assert_equal [Offshoot::Git.name_for(worktree)], Offshoot.registry.names
     end
   end
@@ -213,7 +213,7 @@ class OffshootTest < Minitest::Test
 
       exported = Offshoot.setup
 
-      assert_equal({ "OFFSHOOT_SUFFIX" => "", "PORT" => "3000" }, exported)
+      assert_equal({ 'OFFSHOOT_SUFFIX' => '', 'PORT' => '3000' }, exported)
     end
   end
 
@@ -222,15 +222,15 @@ class OffshootTest < Minitest::Test
       Offshoot.root = main
 
       %w[production staging].each do |env|
-        ENV["RAILS_ENV"] = env
+        ENV['RAILS_ENV'] = env
 
         assert_raises(Offshoot::Error) { Offshoot.setup }
       end
-      assert_nil ENV["PORT"]
+      assert_nil ENV['PORT']
 
-      ENV["RAILS_ENV"] = "test"
+      ENV['RAILS_ENV'] = 'test'
 
-      assert_equal "3000", Offshoot.setup["PORT"]
+      assert_equal '3000', Offshoot.setup['PORT']
     end
   end
 
@@ -245,9 +245,9 @@ class OffshootTest < Minitest::Test
   private
 
   def with_redis_gem
-    Gem.loaded_specs["redis-client"] = Gem::Specification.new("redis-client", "0.25.0")
+    Gem.loaded_specs['redis-client'] = Gem::Specification.new('redis-client', '0.25.0')
     yield
   ensure
-    Gem.loaded_specs.delete("redis-client")
+    Gem.loaded_specs.delete('redis-client')
   end
 end

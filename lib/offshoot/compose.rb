@@ -1,6 +1,6 @@
-require "json"
-require "socket"
-require "yaml"
+require 'json'
+require 'socket'
+require 'yaml'
 
 module Offshoot
   # Starts the services in the app's compose file, once the file opts in with
@@ -21,10 +21,10 @@ module Offshoot
       return unless path
 
       data = YAML.safe_load_file(path, aliases: true)
-      return unless data.is_a?(Hash) && data.key?("x-offshoot")
+      return unless data.is_a?(Hash) && data.key?('x-offshoot')
 
       # Named after the main checkout, so every worktree shares its services.
-      project = data["name"] || File.basename(main_checkout).downcase.gsub(/[^a-z0-9_-]/, "")
+      project = data['name'] || File.basename(main_checkout).downcase.gsub(/[^a-z0-9_-]/, '')
       new(path, data, project)
     end
 
@@ -32,13 +32,13 @@ module Offshoot
 
     def initialize(path, data, project)
       @path = path
-      @services = data["services"] || {}
-      @options = data["x-offshoot"] || {}
+      @services = data['services'] || {}
+      @options = data['x-offshoot'] || {}
       @project = project
     end
 
     def worktree_services
-      Array(@options["worktree"]).map(&:to_s)
+      Array(@options['worktree']).map(&:to_s)
     end
 
     # Variables that set the worktree services' published ports, to their defaults.
@@ -59,7 +59,7 @@ module Offshoot
     # runs, if it runs one.
     def worktree_redis_variable
       service = worktree_services.find do |name|
-        @services.dig(name, "image").to_s.match?(%r{(?:\A|/)(?:redis|valkey)(?:[:@]|\z)})
+        @services.dig(name, 'image').to_s.match?(%r{(?:\A|/)(?:redis|valkey)(?:[:@]|\z)})
       end
       published(service).filter_map { |port| port[VARIABLE, 1] }.first if service
     end
@@ -106,25 +106,25 @@ module Offshoot
     # The command that runs a program inside a shared service's container.
     # It ends with the service, so options such as -e go before the last element.
     def exec(service)
-      [*compose(project), "exec", "-T", service]
+      [*compose(project), 'exec', '-T', service]
     end
 
     # Removes the compose projects of worktrees stale says are deleted.
     def prune(stale)
-      projects = JSON.parse(IO.popen(["docker", "compose", "ls", "--all", "--format", "json"], &:read))
+      projects = JSON.parse(IO.popen(['docker', 'compose', 'ls', '--all', '--format', 'json'], &:read))
       projects.each do |entry|
-        name = entry["Name"][/\A#{Regexp.escape(project)}_(.+)\z/, 1]
+        name = entry['Name'][/\A#{Regexp.escape(project)}_(.+)\z/, 1]
         next unless stale.call(name)
 
-        puts "Removing compose project #{entry["Name"]}"
-        system("docker", "compose", "-p", entry["Name"], "down", "--volumes", exception: true)
+        puts "Removing compose project #{entry['Name']}"
+        system('docker', 'compose', '-p', entry['Name'], 'down', '--volumes', exception: true)
       end
     end
 
     private
 
     def compose(project)
-      ["docker", "compose", "-f", path, "-p", project]
+      ['docker', 'compose', '-f', path, '-p', project]
     end
 
     # Unsets the worktree's port variables so the shared services keep their defaults.
@@ -135,23 +135,23 @@ module Offshoot
     def start_project(project, services, env)
       compose = compose(project)
       # Running containers may be shared, so never replace them.
-      system(env, *compose, "up", "--detach", "--wait", "--no-recreate", *services, exception: true)
+      system(env, *compose, 'up', '--detach', '--wait', '--no-recreate', *services, exception: true)
       warn_if_changed(compose, services, env)
     end
 
     def warn_if_changed(compose, services, env)
-      hashes = services.empty? ? "*" : services.join(",")
-      expected = IO.popen(env, [*compose, "config", "--hash", hashes], &:read)
-      ids = IO.popen(env, [*compose, "ps", "--quiet", *services], &:read).split
+      hashes = services.empty? ? '*' : services.join(',')
+      expected = IO.popen(env, [*compose, 'config', '--hash', hashes], &:read)
+      ids = IO.popen(env, [*compose, 'ps', '--quiet', *services], &:read).split
       return if ids.empty?
 
       format = '{{index .Config.Labels "com.docker.compose.service"}} ' \
                '{{index .Config.Labels "com.docker.compose.config-hash"}}'
-      running = IO.popen(["docker", "inspect", "--format", format, *ids], &:read)
+      running = IO.popen(['docker', 'inspect', '--format', format, *ids], &:read)
       return if running.split("\n").sort == expected.split("\n").sort
 
       warn "#{File.basename(path)} differs from the running #{compose.last} services. " \
-           "Run `#{compose.join(" ")} up --detach --wait` to apply it."
+           "Run `#{compose.join(' ')} up --detach --wait` to apply it."
     end
 
     # A service with no published port can't be checked, so it counts as running.
@@ -161,7 +161,7 @@ module Offshoot
     end
 
     def listening?(port)
-      TCPSocket.new("127.0.0.1", port, connect_timeout: 1).close
+      TCPSocket.new('127.0.0.1', port, connect_timeout: 1).close
       true
     rescue SystemCallError, IO::TimeoutError
       false
@@ -170,13 +170,13 @@ module Offshoot
     # Published host ports, as written, with the ports they map to inside
     # the container.
     def ports(service)
-      Array(@services.dig(service, "ports")).filter_map do |port|
+      Array(@services.dig(service, 'ports')).filter_map do |port|
         if port.is_a?(Hash)
-          [port["published"]&.to_s, port["target"].to_i] if port["published"]
+          [port['published']&.to_s, port['target'].to_i] if port['published']
         else
-          spec = port.to_s.sub(%r{/\w+\z}, "")
-          host, _, target = spec.rpartition(":")
-          [host.sub(/\A(?:\[[^\]]*\]|[\d.]+):/, ""), target.to_i] unless host.empty?
+          spec = port.to_s.sub(%r{/\w+\z}, '')
+          host, _, target = spec.rpartition(':')
+          [host.sub(/\A(?:\[[^\]]*\]|[\d.]+):/, ''), target.to_i] unless host.empty?
         end
       end
     end

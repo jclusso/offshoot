@@ -1,4 +1,4 @@
-require "rails/generators"
+require 'rails/generators'
 
 module Offshoot
   module Generators
@@ -11,7 +11,7 @@ module Offshoot
       ENVIRONMENTS = %w[development test].freeze
       SETUP_ANCHOR = /^( *)puts "\\n== Removing old logs and tempfiles =="/
 
-      desc "Sets this app up to run several git worktrees at once"
+      desc 'Sets this app up to run several git worktrees at once'
 
       def suffix_database_names
         CONFIGS.each { |file| suffix_databases(file) if exist?(file) }
@@ -20,38 +20,38 @@ module Offshoot
       # Foreman gives each process a port of its own unless PORT is set
       # before it starts, which is before the app, and so the gem, is loaded.
       def start_through_offshoot
-        return manual("bin/dev", "start your server with `bundle exec offshoot <command>`") unless exist?("bin/dev")
+        return manual('bin/dev', 'start your server with `bundle exec offshoot <command>`') unless exist?('bin/dev')
 
-        content = read("bin/dev")
-        if content.include?("offshoot")
-          say_status :identical, "bin/dev"
+        content = read('bin/dev')
+        if content.include?('offshoot')
+          say_status :identical, 'bin/dev'
         elsif content.match?(/^exec foreman /)
           # Offshoot sets PORT: 3000 in the main checkout, its own in a worktree.
-          gsub_file "bin/dev", /^# Default to port 3000 if not specified\n/, ""
-          gsub_file "bin/dev", /^export PORT="\$\{PORT:-3000\}"\n\n?/, ""
-          gsub_file "bin/dev", /^exec foreman /, "exec bundle exec offshoot foreman "
+          gsub_file 'bin/dev', /^# Default to port 3000 if not specified\n/, ''
+          gsub_file 'bin/dev', /^export PORT="\$\{PORT:-3000\}"\n\n?/, ''
+          gsub_file 'bin/dev', /^exec foreman /, 'exec bundle exec offshoot foreman '
         elsif content.include?('exec "./bin/rails", "server"')
-          gsub_file "bin/dev", 'exec "./bin/rails", "server"', 'exec "bundle", "exec", "offshoot", "./bin/rails", "server"'
+          gsub_file 'bin/dev', 'exec "./bin/rails", "server"', 'exec "bundle", "exec", "offshoot", "./bin/rails", "server"'
         else
-          manual("bin/dev", "start your server with `bundle exec offshoot <command>`")
+          manual('bin/dev', 'start your server with `bundle exec offshoot <command>`')
         end
       end
 
       # Active Record apps get their copy from db:prepare. Others have no
       # such step in bin/setup, so they get one.
       def set_up_without_active_record
-        return if exist?("config/database.yml") || !exist?("bin/setup")
+        return if exist?('config/database.yml') || !exist?('bin/setup')
 
-        content = read("bin/setup")
-        if content.include?("worktree:setup")
-          say_status :identical, "bin/setup"
+        content = read('bin/setup')
+        if content.include?('worktree:setup')
+          say_status :identical, 'bin/setup'
         elsif content.match?(SETUP_ANCHOR)
-          gsub_file "bin/setup", SETUP_ANCHOR do |anchor|
+          gsub_file 'bin/setup', SETUP_ANCHOR do |anchor|
             indent = anchor[/\A */]
             %(#{indent}puts "\\n== Preparing worktree =="\n#{indent}system! "bin/rails worktree:setup"\n\n#{anchor})
           end
         else
-          manual("bin/setup", 'add `system! "bin/rails worktree:setup"`')
+          manual('bin/setup', 'add `system! "bin/rails worktree:setup"`')
         end
       end
 
@@ -90,7 +90,7 @@ module Offshoot
 
           found = true
           # SQLite files live in the checkout, so they're already separate.
-          next line if line.include?("sqlite") || line.include?("OFFSHOOT_SUFFIX")
+          next line if line.include?('sqlite') || line.include?('OFFSHOOT_SUFFIX')
 
           suffixed = line.sub(/\A(\s+database:\s*["']?)([\w-]+?)([-_]?<%.*|["']?\s*(?:#.*)?)\z/m) { "#{$1}#{$2}#{SUFFIX}#{$3}" }
           manual(file, "add #{SUFFIX} to `#{line.strip}`") if suffixed == line

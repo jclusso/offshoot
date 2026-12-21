@@ -1,4 +1,4 @@
-require "open3"
+require 'open3'
 
 module Offshoot
   # Runs a database's client programs on this machine, or inside the compose
@@ -26,7 +26,7 @@ module Offshoot
     def pipe(first, second)
       statuses = Open3.pipeline(command(first), command(second))
       failed = statuses.zip([first, second]).reject { |status, _| status.success? }
-      raise Error, "#{failed.map { |_, args| args.first }.join(" and ")} failed." if failed.any?
+      raise Error, "#{failed.map { |_, args| args.first }.join(' and ')} failed." if failed.any?
     end
 
     private
@@ -34,7 +34,7 @@ module Offshoot
     def command(args)
       return [@env, *args] unless @prefix
 
-      [{}, *@prefix[0..-2], *@env.flat_map { |key, value| ["-e", "#{key}=#{value}"] }, @prefix.last, *args]
+      [{}, *@prefix[0..-2], *@env.flat_map { |key, value| ['-e', "#{key}=#{value}"] }, @prefix.last, *args]
     end
   end
 end

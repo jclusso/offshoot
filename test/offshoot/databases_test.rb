@@ -1,4 +1,4 @@
-require "test_helper"
+require 'test_helper'
 
 class Offshoot::DatabasesTest < Minitest::Test
   GONE = %w[old_fedcba].freeze
@@ -6,7 +6,7 @@ class Offshoot::DatabasesTest < Minitest::Test
   # An app's config, as database.yml or mongoid.yml would name each
   # checkout's databases.
   NAMES = lambda do |name|
-    suffix = name ? "_#{name}" : ""
+    suffix = name ? "_#{name}" : ''
     ["shop_development#{suffix}", "shop_development_queue#{suffix}", "shop_test#{suffix}"]
   end
 
@@ -39,7 +39,7 @@ class Offshoot::DatabasesTest < Minitest::Test
   end
 
   def test_never_drops_a_database_the_main_checkout_uses
-    unsuffixed = ->(name) { ["shop_development#{"_#{name}" if name}", "shop_test"] }
+    unsuffixed = ->(name) { ["shop_development#{"_#{name}" if name}", 'shop_test'] }
     databases = %w[shop_test shop_test_1 shop_development_old_fedcba]
 
     assert_equal %w[shop_development_old_fedcba], Offshoot::Databases.left_by(databases, GONE, &unsuffixed)

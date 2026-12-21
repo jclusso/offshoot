@@ -1,4 +1,4 @@
-require "fileutils"
+require 'fileutils'
 
 module Offshoot
   module Files
@@ -11,7 +11,7 @@ module Offshoot
       return false unless File.directory?(source)
 
       FileUtils.mkdir_p(target)
-      existing = Dir.children(target) - [".keep"]
+      existing = Dir.children(target) - ['.keep']
       return false if existing.any? && !replace
 
       FileUtils.rm_rf(existing.map { |child| File.join(target, child) })

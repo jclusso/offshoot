@@ -1,5 +1,5 @@
-require "json"
-require "socket"
+require 'json'
+require 'socket'
 
 module Offshoot
   # Kept in the repository's shared git directory, so every worktree sees it.
@@ -20,7 +20,7 @@ module Offshoot
       def port_free?(port)
         return false if windows_reserved_ports.any? { |range| range.cover?(port) }
 
-        TCPServer.new("127.0.0.1", port).close
+        TCPServer.new('127.0.0.1', port).close
         true
       rescue Errno::EADDRINUSE, Errno::EACCES
         false
@@ -42,13 +42,13 @@ module Offshoot
       def netsh_excluded_ports
         NETSH_PATHS.each do |netsh|
           return IO.popen(
-            [netsh, "interface", "ipv4", "show", "excludedportrange", "protocol=tcp"],
+            [netsh, 'interface', 'ipv4', 'show', 'excludedportrange', 'protocol=tcp'],
             err: File::NULL, &:read
           )
         rescue SystemCallError
           next
         end
-        ""
+        ''
       end
     end
 
@@ -61,8 +61,8 @@ module Offshoot
     # ports are free.
     def register(root, name, bases)
       update do |data|
-        data["names"] |= [name]
-        slots = data["slots"]
+        data['names'] |= [name]
+        slots = data['slots']
         slots[root] ||= (1..).find do |slot|
           !slots.value?(slot) && bases.all? { |base| self.class.port_free?(base + slot) }
         end
@@ -71,15 +71,15 @@ module Offshoot
 
     # Worktree paths to slots, without deleted worktrees.
     def slots
-      update { |data| data["slots"] }
+      update { |data| data['slots'] }
     end
 
     def names
-      update { |data| data["names"] }
+      update { |data| data['names'] }
     end
 
     def forget(names)
-      update { |data| data["names"] -= names }
+      update { |data| data['names'] -= names }
     end
 
     private
@@ -88,9 +88,9 @@ module Offshoot
       File.open(@path, File::RDWR | File::CREAT) do |file|
         file.flock(File::LOCK_EX)
         data = file.size.zero? ? {} : JSON.parse(file.read)
-        data["slots"] ||= {}
-        data["names"] ||= []
-        data["slots"].select! { |root, _| File.directory?(root) }
+        data['slots'] ||= {}
+        data['names'] ||= []
+        data['slots'].select! { |root, _| File.directory?(root) }
         result = yield data
         file.rewind
         file.write(JSON.pretty_generate(data))

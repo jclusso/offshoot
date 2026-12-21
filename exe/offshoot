@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
-require "offshoot"
+require 'offshoot'
 
 # offshoot COMMAND: sets the checkout up, then runs COMMAND.
 begin

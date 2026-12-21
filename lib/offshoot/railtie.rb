@@ -1,4 +1,4 @@
-require "rails/railtie"
+require 'rails/railtie'
 
 module Offshoot
   class Railtie < ::Rails::Railtie
@@ -10,7 +10,7 @@ module Offshoot
     module SessionKey
       def session_store(new_session_store = nil, **options)
         if new_session_store && new_session_store != :disabled && Offshoot.worktree?
-          key = options[:key] || "_session_id"
+          key = options[:key] || '_session_id'
           options[:key] = "#{key}#{Offshoot.suffix}" unless key.end_with?(Offshoot.suffix)
         end
         super
@@ -27,12 +27,12 @@ module Offshoot
       Offshoot.export
       Offshoot.link_secret
       # CI starts the services it wants itself.
-      Offshoot.compose&.ensure_running(Offshoot.name) unless ENV["CI"]
+      Offshoot.compose&.ensure_running(Offshoot.name) unless ENV['CI']
       ::Rails.application.config.singleton_class.prepend(SessionKey)
     end
 
     rake_tasks do
-      load File.expand_path("tasks/worktree.rake", __dir__)
+      load File.expand_path('tasks/worktree.rake', __dir__)
     end
   end
 end

@@ -1,4 +1,4 @@
-require "test_helper"
+require 'test_helper'
 
 class Offshoot::RegistryTest < Minitest::Test
   NETSH_OUTPUT = <<~TEXT.freeze
@@ -28,11 +28,11 @@ class Offshoot::RegistryTest < Minitest::Test
   end
 
   def test_reads_no_ranges_from_nothing
-    assert_empty Offshoot::Registry.parse_reserved_ports("")
+    assert_empty Offshoot::Registry.parse_reserved_ports('')
   end
 
   def test_a_port_in_use_is_not_free
-    server = TCPServer.new("127.0.0.1", 0)
+    server = TCPServer.new('127.0.0.1', 0)
 
     refute Offshoot::Registry.port_free?(server.addr[1])
   ensure
@@ -41,17 +41,17 @@ class Offshoot::RegistryTest < Minitest::Test
 
   def test_gives_each_worktree_its_own_slot_and_keeps_it
     with_registry do |registry, roots, base|
-      assert_equal 1, registry.register(roots[0], "one_aaaaaa", [base])
-      assert_equal 2, registry.register(roots[1], "two_bbbbbb", [base])
-      assert_equal 1, registry.register(roots[0], "one_aaaaaa", [base])
+      assert_equal 1, registry.register(roots[0], 'one_aaaaaa', [base])
+      assert_equal 2, registry.register(roots[1], 'two_bbbbbb', [base])
+      assert_equal 1, registry.register(roots[0], 'one_aaaaaa', [base])
     end
   end
 
   def test_skips_a_slot_whose_port_is_in_use
     with_registry do |registry, roots, base|
-      server = TCPServer.new("127.0.0.1", base + 1)
+      server = TCPServer.new('127.0.0.1', base + 1)
 
-      assert_equal 2, registry.register(roots[0], "one_aaaaaa", [base])
+      assert_equal 2, registry.register(roots[0], 'one_aaaaaa', [base])
     ensure
       server&.close
     end
@@ -59,23 +59,23 @@ class Offshoot::RegistryTest < Minitest::Test
 
   def test_reuses_a_deleted_worktrees_slot
     with_registry do |registry, roots, base|
-      registry.register(roots[0], "one_aaaaaa", [base])
+      registry.register(roots[0], 'one_aaaaaa', [base])
       FileUtils.rm_rf(roots[0])
 
-      assert_equal 1, registry.register(roots[1], "two_bbbbbb", [base])
+      assert_equal 1, registry.register(roots[1], 'two_bbbbbb', [base])
       assert_equal({ roots[1] => 1 }, registry.slots)
     end
   end
 
   def test_remembers_a_deleted_worktrees_name_until_forgotten
     with_registry do |registry, roots, base|
-      registry.register(roots[0], "one_aaaaaa", [base])
-      registry.register(roots[1], "two_bbbbbb", [base])
+      registry.register(roots[0], 'one_aaaaaa', [base])
+      registry.register(roots[1], 'two_bbbbbb', [base])
       FileUtils.rm_rf(roots[0])
 
       assert_equal %w[one_aaaaaa two_bbbbbb], registry.names
 
-      registry.forget(["one_aaaaaa"])
+      registry.forget(['one_aaaaaa'])
 
       assert_equal %w[two_bbbbbb], registry.names
     end
@@ -86,7 +86,7 @@ class Offshoot::RegistryTest < Minitest::Test
   def with_registry
     Dir.mktmpdir do |dir|
       roots = %w[one two].map { |name| File.join(dir, name).tap { FileUtils.mkdir_p(it) } }
-      yield Offshoot::Registry.new(File.join(dir, "offshoot.json")), roots, free_base
+      yield Offshoot::Registry.new(File.join(dir, 'offshoot.json')), roots, free_base
     end
   end
 

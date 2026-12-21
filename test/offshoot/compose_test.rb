@@ -1,4 +1,4 @@
-require "test_helper"
+require 'test_helper'
 
 class Offshoot::ComposeTest < Minitest::Test
   COMPOSE = <<~YAML.freeze
@@ -39,18 +39,18 @@ class Offshoot::ComposeTest < Minitest::Test
     with_compose(COMPOSE) do |root|
       compose = Offshoot::Compose.load(root, root)
 
-      assert_equal ["redis"], compose.worktree_services
-      assert_equal({ "REDIS_PORT" => 6679 }, compose.worktree_ports)
-      assert_equal "shop", compose.project
-      assert_equal "shop_feature_abc123", compose.worktree_project("feature_abc123")
+      assert_equal ['redis'], compose.worktree_services
+      assert_equal({ 'REDIS_PORT' => 6679 }, compose.worktree_ports)
+      assert_equal 'shop', compose.project
+      assert_equal 'shop_feature_abc123', compose.worktree_project('feature_abc123')
     end
   end
 
   def test_names_the_project_after_the_main_checkout
-    with_compose(COMPOSE.sub("name: shop\n", "")) do |root|
-      compose = Offshoot::Compose.load(root, "/projects/My.Shop")
+    with_compose(COMPOSE.sub("name: shop\n", '')) do |root|
+      compose = Offshoot::Compose.load(root, '/projects/My.Shop')
 
-      assert_equal "myshop", compose.project
+      assert_equal 'myshop', compose.project
     end
   end
 
@@ -58,8 +58,8 @@ class Offshoot::ComposeTest < Minitest::Test
     with_compose(COMPOSE) do |root|
       compose = Offshoot::Compose.load(root, root)
 
-      assert_equal ["mongo", 27_017], compose.service_on(27_217)
-      assert_equal ["search", 9200], compose.service_on(9201)
+      assert_equal ['mongo', 27_017], compose.service_on(27_217)
+      assert_equal ['search', 9200], compose.service_on(9201)
       assert_nil compose.service_on(5432)
     end
   end
@@ -68,25 +68,25 @@ class Offshoot::ComposeTest < Minitest::Test
     with_compose(COMPOSE) do |root|
       compose = Offshoot::Compose.load(root, root)
 
-      with_env("REDIS_PORT" => "6681") do
-        assert_equal ["redis", 6379], compose.service_on(6681)
+      with_env('REDIS_PORT' => '6681') do
+        assert_equal ['redis', 6379], compose.service_on(6681)
       end
     end
   end
 
   def test_requires_a_variable_port_for_a_worktree_service
-    with_compose(COMPOSE.sub("${REDIS_PORT:-6679}", "6679")) do |root|
+    with_compose(COMPOSE.sub('${REDIS_PORT:-6679}', '6679')) do |root|
       error = assert_raises(Offshoot::Error) { Offshoot::Compose.load(root, root).worktree_ports }
 
-      assert_match "${VARIABLE:-port}", error.message
+      assert_match '${VARIABLE:-port}', error.message
     end
   end
 
   def test_requires_worktree_services_to_exist
-    with_compose(COMPOSE.sub("[redis]", "[cache]")) do |root|
+    with_compose(COMPOSE.sub('[redis]', '[cache]')) do |root|
       error = assert_raises(Offshoot::Error) { Offshoot::Compose.load(root, root).worktree_ports }
 
-      assert_match "cache", error.message
+      assert_match 'cache', error.message
     end
   end
 
@@ -94,7 +94,7 @@ class Offshoot::ComposeTest < Minitest::Test
 
   def with_compose(content)
     Dir.mktmpdir do |root|
-      File.write(File.join(root, "compose.yaml"), content)
+      File.write(File.join(root, 'compose.yaml'), content)
       yield root
     end
   end
