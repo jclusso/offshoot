@@ -22,6 +22,22 @@ class RailsAppTest < Minitest::Test
     end
   end
 
+  def test_suffixes_a_session_cookie_the_app_names_itself
+    store = %(Rails.application.config.session_store :cookie_store, key: "_shop", expire_after: 2.weeks\n)
+    with_repository(app_files.merge("config/initializers/session_store.rb" => store)) do |main, worktree|
+      assert_equal "_shop", boot(main)["session_key"]
+      assert_equal "_shop_#{Offshoot::Git.name_for(worktree)}", boot(worktree)["session_key"]
+    end
+  end
+
+  # Rails sets up autoloading after the app's initializers, which may
+  # configure it.
+  def test_the_apps_initializers_still_run_before_rails_finishes_booting
+    with_repository(app_files) do |_, worktree|
+      assert_equal "constant", boot(worktree)["inflected"]
+    end
+  end
+
   def test_db_prepare_copies_the_main_checkouts_data_into_a_new_worktree_once
     with_databases do |prefix, main, worktree|
       name = Offshoot::Git.name_for(worktree)
@@ -99,6 +115,8 @@ class RailsAppTest < Minitest::Test
           end
         end
       RUBY
+      "config/initializers/inflections.rb" => %(Rails.autoloaders.main.inflector.inflect("api_client" => "APIClient")\n),
+      "app/models/api_client.rb" => "class APIClient\nend\n",
       "config/environment.rb" => "require_relative \"application\"\nRails.application.initialize!\n",
       "config/database.yml" => <<~YAML,
         development:
@@ -126,7 +144,8 @@ class RailsAppTest < Minitest::Test
         session_key: Rails.application.config.session_options[:key],
         suffix: ENV["OFFSHOOT_SUFFIX"],
         secret: Rails.application.secret_key_base,
-        linked: File.symlink?(secret)
+        linked: File.symlink?(secret),
+        inflected: defined?(APIClient)
       )
     RUBY
     output, error, status = Open3.capture3(environment, "ruby", "-e", script, chdir: root)

@@ -8,7 +8,7 @@ module Offshoot
     # MongoDB creates a database the first time it's used, so one that
     # exists says nothing. The copy always replaces it.
     def copy(replace: true)
-      source = main_databases("development").fetch("default")
+      source = databases("development", nil).fetch("default")
       target = client.database.name
       puts "Copying #{source} to #{target}"
       client.use(target).database.drop
@@ -27,8 +27,7 @@ module Offshoot
     end
 
     def prune(gone)
-      mains = %w[development test].flat_map { |env| main_databases(env).values }.uniq
-      Databases.named_for(client.database_names, mains, gone).each do |database|
+      Databases.left_by(client.database_names, gone) { |name| database_names(name) }.each do |database|
         puts "Dropping MongoDB database #{database}"
         client.use(database).database.drop
       end
@@ -52,15 +51,20 @@ module Offshoot
       end
     end
 
-    # Each client's database, as the main checkout's config names it.
-    def main_databases(env)
-      config = Offshoot.without_suffix do
+    # Each client's database, as the named worktree's config names it, or
+    # the main checkout's for nil.
+    def databases(env, name)
+      config = Offshoot.reading_as(name) do
         ::Mongoid::Config::Environment.load_yaml(::Rails.root.join("config/mongoid.yml"), env)
       end
       clients = config&.fetch("clients", nil) || {}
-      clients.to_h do |name, options|
-        [name, options["database"] || ::Mongo::URI.get(options["uri"]).database]
+      clients.to_h do |client, options|
+        [client, options["database"] || ::Mongo::URI.get(options["uri"]).database]
       end
+    end
+
+    def database_names(name)
+      %w[development test].flat_map { |env| databases(env, name).values }.uniq
     end
 
     def address

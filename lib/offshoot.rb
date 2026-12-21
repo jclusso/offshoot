@@ -81,6 +81,12 @@ module Offshoot
       BASE_PORT + slot
     end
 
+    # Another app's worktree can have the same slot, and so the same port.
+    # Rather than fail to start, a worktree's server takes the next free one.
+    def free_port
+      (port..).find { |candidate| Registry.port_free?(candidate) }
+    end
+
     def url
       "http://localhost:#{ENV.fetch("PORT") { port }}"
     end
@@ -104,11 +110,12 @@ module Offshoot
       configuration.export_hooks.each { |hook| hook.call(worktree) }
     end
 
-    # Evaluates config as the main checkout reads it.
-    def without_suffix
+    # Evaluates config as another checkout reads it: the named worktree, or
+    # the main checkout for nil.
+    def reading_as(name)
       saved = ENV.to_h.slice(*VARIABLES)
-      ENV.delete("OFFSHOOT_NAME")
-      ENV["OFFSHOOT_SUFFIX"] = ""
+      ENV["OFFSHOOT_NAME"] = name
+      ENV["OFFSHOOT_SUFFIX"] = name ? "_#{name}" : ""
       yield
     ensure
       VARIABLES.each { |variable| ENV[variable] = saved[variable] }
@@ -128,6 +135,7 @@ module Offshoot
 
       Dir.chdir(root)
       before = ENV.to_h
+      ENV["PORT"] ||= free_port.to_s if worktree?
       export
       exported = ENV.to_h.reject { |variable, value| before[variable] == value }
       link_secret

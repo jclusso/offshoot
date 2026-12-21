@@ -32,6 +32,24 @@ class Offshoot::CommandTest < Minitest::Test
     end
   end
 
+  def test_takes_the_next_port_when_a_worktrees_own_is_in_use
+    with_repository do |_, worktree|
+      name = Offshoot::Git.name_for(worktree)
+      FileUtils.mkdir_p(File.join(worktree, "tmp"))
+      FileUtils.touch(File.join(worktree, "tmp/offshoot_copied_#{name}"))
+      first, = offshoot(worktree, *PRINT)
+      port = first[/localhost:(\d+)/, 1].to_i
+      server = TCPServer.new("127.0.0.1", port)
+
+      output, status = offshoot(worktree, *PRINT)
+
+      assert status.success?, output
+      assert_operator output[/localhost:(\d+)/, 1].to_i, :>, port
+    ensure
+      server&.close
+    end
+  end
+
   def test_refuses_to_run_in_production
     with_repository do |main, _|
       output, status = offshoot(main, *PRINT, env: { "RAILS_ENV" => "production" })

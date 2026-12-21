@@ -10,7 +10,7 @@ module Offshoot
 
     # Without replace, a database the worktree already has is kept.
     def copy(replace:)
-      source = primary(main_configurations)
+      source = primary(configurations(nil))
       target = primary(::ActiveRecord::Base.configurations)
       if target && source && postgres?(target)
         copy_primary(runner(target), source.database, target.database, replace)
@@ -26,15 +26,11 @@ module Offshoot
     end
 
     def prune(gone)
-      configurations = main_configurations
-      mains = %w[development test].flat_map do |env|
-        configurations.configs_for(env_name: env).select { |config| postgres?(config) }.map(&:database)
-      end
-      config = primary(configurations)
+      config = primary(configurations(nil))
       return unless config && postgres?(config)
 
       runner = runner(config)
-      Databases.named_for(databases(runner), mains, gone).each do |database|
+      Databases.left_by(databases(runner), gone) { |name| database_names(name) }.each do |database|
         puts "Dropping PostgreSQL database #{database}"
         drop(runner, database)
       end
@@ -50,12 +46,12 @@ module Offshoot
         puts "Keeping #{target}. Run `bin/rails worktree:clone` to replace it with a copy of #{source}."
       else
         puts "Copying #{source} to #{target}"
+        drop(runner, target) if existing.include?(target)
         copy_database(runner, source, target)
       end
     end
 
     def copy_database(runner, source, target)
-      drop(runner, target)
       runner.run("createdb", target)
       runner.pipe(
         ["pg_dump", "--format=custom", source],
@@ -78,10 +74,18 @@ module Offshoot
       runner.run("dropdb", "--if-exists", "--force", database)
     end
 
-    # The configuration as the main checkout reads it.
-    def main_configurations
-      Offshoot.without_suffix do
+    # The configuration as the named worktree reads it, or the main
+    # checkout for nil.
+    def configurations(name)
+      Offshoot.reading_as(name) do
         ::ActiveRecord::DatabaseConfigurations.new(::Rails.application.config.database_configuration)
+      end
+    end
+
+    def database_names(name)
+      configurations = configurations(name)
+      %w[development test].flat_map do |env|
+        configurations.configs_for(env_name: env).select { |config| postgres?(config) }.map(&:database)
       end
     end
 

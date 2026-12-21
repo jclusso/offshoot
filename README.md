@@ -59,6 +59,8 @@ Keep the gem in the development and test groups. Nothing your app runs in produc
 
 The main checkout uses port 3000. Each worktree gets a slot number and uses 3000 plus its slot. Slots are kept in the repository's shared git directory, so every worktree sees the same assignments, and a deleted worktree's slot goes to the next new one. A slot is only given out when all of its ports are free. On WSL, ports Windows has reserved count as taken.
 
+Slots are per repository, so worktrees of two apps can share a port. If a worktree's port is in use when `bin/dev` starts, it takes the next free one for that run.
+
 A `PORT` you set yourself is kept.
 
 ## Redis

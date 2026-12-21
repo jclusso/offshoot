@@ -134,14 +134,16 @@ class OffshootTest < Minitest::Test
     end
   end
 
-  def test_reads_config_as_the_main_checkout_does
+  def test_reads_config_as_another_checkout_does
     with_repository do |_, worktree|
       Offshoot.root = worktree
       Offshoot.export
 
-      inside = Offshoot.without_suffix { [ENV["OFFSHOOT_NAME"], ENV["OFFSHOOT_SUFFIX"]] }
+      main = Offshoot.reading_as(nil) { ENV.values_at("OFFSHOOT_NAME", "OFFSHOOT_SUFFIX") }
+      other = Offshoot.reading_as("other_abc123") { ENV.values_at("OFFSHOOT_NAME", "OFFSHOOT_SUFFIX") }
 
-      assert_equal [nil, ""], inside
+      assert_equal [nil, ""], main
+      assert_equal %w[other_abc123 _other_abc123], other
       assert_equal "_#{Offshoot.name}", ENV["OFFSHOOT_SUFFIX"]
     end
   end
