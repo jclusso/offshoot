@@ -5,6 +5,7 @@ gemspec
 gem "minitest"
 gem "rake"
 
-# A Rails app in the integration tests
+# The Rails apps in the integration tests
 gem "activerecord"
+gem "mongoid"
 gem "pg"
