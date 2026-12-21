@@ -30,6 +30,20 @@ class RailsAppTest < Minitest::Test
     end
   end
 
+  def test_leaves_compose_services_to_ci
+    compose = <<~YAML
+      x-offshoot:
+        worktree: []
+      services:
+        search:
+          image: offshoot.invalid/never-pulled
+          ports: ["127.0.0.1:47999:9200"]
+    YAML
+    with_repository(app_files.merge("compose.yaml" => compose)) do |main, _|
+      assert_equal "_dummy_session", boot(main, "CI" => "true")["session_key"]
+    end
+  end
+
   # Rails sets up autoloading after the app's initializers, which may
   # configure it.
   def test_the_apps_initializers_still_run_before_rails_finishes_booting
@@ -134,7 +148,7 @@ class RailsAppTest < Minitest::Test
     { "BUNDLE_GEMFILE" => GEMFILE, "RAILS_ENV" => "development", "RUBYOPT" => "-I#{LIB}" }
   end
 
-  def boot(root)
+  def boot(root, env = {})
     script = <<~RUBY
       require "bundler/setup"
       require "json"
@@ -148,7 +162,7 @@ class RailsAppTest < Minitest::Test
         inflected: defined?(APIClient)
       )
     RUBY
-    output, error, status = Open3.capture3(environment, "ruby", "-e", script, chdir: root)
+    output, error, status = Open3.capture3(environment.merge(env), "ruby", "-e", script, chdir: root)
     assert status.success?, error
     JSON.parse(output.lines.last)
   end

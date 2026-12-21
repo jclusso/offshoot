@@ -96,7 +96,7 @@ A worktree service must publish its port as `${VARIABLE:-default}`. In a worktre
 Redis.new(port: ENV.fetch("REDIS_PORT", 6380))
 ```
 
-Booting the app in development or test starts any service that isn't answering on its port, so `bin/rails test` works in a new worktree.
+Booting the app in development or test starts any service that isn't answering on its port, so `bin/rails test` works in a new worktree. It leaves services alone when `CI` is set, since CI starts the ones it wants.
 
 When the database's port is published by a compose service, Offshoot runs `pg_dump` or `mongodump` inside that service's container. Otherwise it runs them on your machine, so install the PostgreSQL or MongoDB client tools.
 

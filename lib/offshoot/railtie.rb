@@ -26,7 +26,8 @@ module Offshoot
       Offshoot.root = ::Rails.root
       Offshoot.export
       Offshoot.link_secret
-      Offshoot.compose&.ensure_running(Offshoot.name)
+      # CI starts the services it wants itself.
+      Offshoot.compose&.ensure_running(Offshoot.name) unless ENV["CI"]
       ::Rails.application.config.singleton_class.prepend(SessionKey)
     end
 
