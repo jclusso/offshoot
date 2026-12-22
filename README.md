@@ -151,11 +151,13 @@ Offshoot sets these before your app reads its config.
 
 | Variable | In a worktree | In the main checkout |
 | --- | --- | --- |
-| `OFFSHOOT_NAME` | The worktree's name, such as `checkout_fix_3f9a1c` | Unset |
-| `OFFSHOOT_SUFFIX` | The name after an underscore: `_checkout_fix_3f9a1c` | Empty |
+| `OFFSHOOT_NAME` | The worktree's name, such as `checkout_fix_3f9a1c` | Not set |
+| `OFFSHOOT_SUFFIX` | The name after an underscore: `_checkout_fix_3f9a1c` | An empty string |
 | `PORT` | 3000 plus the worktree's slot | 3000 |
-| `REDIS_URL` | The worktree's Redis, if your bundle has a Redis client | Not set |
-| Compose port variables, such as `REDIS_PORT` | The default plus the worktree's slot | Not set |
+| `REDIS_URL` | The worktree's Redis, if your bundle has a Redis client | Left as it is |
+| Compose port variables, such as `REDIS_PORT` | The default plus the worktree's slot | Left as they are |
+
+`OFFSHOOT_SUFFIX` is always a string, so it can go straight into a name. `OFFSHOOT_NAME` is only set in a worktree, so `if ENV["OFFSHOOT_NAME"]` tells the two apart.
 
 A worktree's name is the first 20 characters of its folder name, followed by 6 characters from a hash of its path. So a worktree that moves gets a new name and a new copy.
 
