@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+require 'offshoot'
+
+# offshoot COMMAND: sets the checkout up, then runs COMMAND.
+begin
+  Offshoot.run(ARGV)
+rescue Offshoot::Error, RuntimeError => e
+  abort e.message
+end

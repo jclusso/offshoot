@@ -1,0 +1,8 @@
+inherit_gem:
+  rubocop-cache-ventures: rubocop.yml
+
+# Offshoot is a development tool; telling the developer what it copied,
+# started and dropped is its job, not a Rails logging concern.
+Rails/Output:
+  Exclude:
+    - lib/**/*
