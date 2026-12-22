@@ -86,7 +86,7 @@ A worktree gets its copy the first time `bin/setup` or `bin/dev` runs in it. `bi
 
 Any other database starts empty. Test databases aren't copied: a worktree's tests create their own, named with the same suffix, one per parallel worker if you run them in parallel.
 
-When a Compose service that Offshoot manages publishes the database's port, `pg_dump` or `mongodump` runs inside its container. Otherwise it runs on your machine, so you need the PostgreSQL or MongoDB client tools installed.
+When a Compose service that Offshoot manages publishes the database's port, `pg_dump` or `mongodump` runs inside its container. Otherwise it runs on your machine, so you need the PostgreSQL or MongoDB client tools installed. The PostgreSQL tools have to be the server's major version.
 
 ## Redis
 
