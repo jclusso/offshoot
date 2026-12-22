@@ -163,37 +163,51 @@ A worktree's name is the first 20 characters of its folder name, followed by 6 c
 
 ## Your own steps
 
-`config/offshoot.rb` adds steps for anything Offshoot doesn't cover, such as a search index per worktree:
+`config/offshoot.rb` adds steps for anything Offshoot doesn't cover. This one gives each worktree its own [Searchkick](https://github.com/ankane/searchkick) indexes:
 
 ```ruby
-Offshoot.configure do |config|
-  # Runs in a worktree in every process, before the app reads its config.
-  config.export do |worktree|
-    ENV["SEARCH_INDEX_PREFIX"] = "shop_#{worktree.name}"
-  end
+# config/initializers/searchkick.rb
+Searchkick.index_suffix = ENV["OFFSHOOT_NAME"] if Rails.env.development?
+```
 
+```ruby
+# config/offshoot.rb
+Offshoot.configure do |config|
   # Runs in a worktree after its data is copied.
   config.after_copy do
-    Product.reindex
+    Rails.application.eager_load!
+    Searchkick.models.each(&:reindex)
   end
 
   # Runs in worktree:prune. stale is true for the name of a deleted worktree.
   config.prune do |stale|
-    SearchIndex.names.each do |index|
-      SearchIndex.delete(index) if stale.(index[/\Ashop_(.+)_products\z/, 1])
+    Searchkick.client.cat.indices(format: "json").each do |index|
+      name = index["index"]
+      Searchkick.client.indices.delete(index: name) if stale.(name[/_development_(.+)_\d+\z/, 1])
     end
   end
 end
 ```
 
-Offshoot loads the file before the app boots, so use the app's classes only inside the blocks. A hook's `worktree` has `name`, `suffix`, `slot`, `port` and `path`.
+A third hook, `config.export { |worktree| ... }`, runs in a worktree in every process, before the app reads its config. Use it to set environment variables of your own. Its `worktree` has `name`, `suffix`, `slot`, `port` and `path`.
+
+Offshoot loads the file before the app boots, so use the app's classes only inside the blocks.
 
 ## Development
 
-`bundle exec rake` runs the tests and RuboCop. The integration tests use a local PostgreSQL server and Docker, and skip the tests whose service isn't running.
+```sh
+bin/setup              # install dependencies
+bundle exec rake test  # run the tests
+bundle exec rubocop    # lint
+bin/console            # interactive prompt
+```
 
-To cut a release, run `bundle exec rake "release:prepare[x.y.z]"` on an up to date `master` with a clean tree, then `git push --follow-tags`. Pushing the tag publishes the gem to RubyGems and creates the GitHub release.
+The integration tests use a local PostgreSQL server and Docker, and skip the tests whose service isn't running.
+
+### Cutting a release
+
+Run `bundle exec rake "release:prepare[x.y.z]"` on an up to date `master` with a clean tree, then `git push --follow-tags`. It runs the tests and RuboCop, bumps `lib/offshoot/version.rb`, updates `Gemfile.lock`, commits, and tags `vx.y.z`. Pushing the tag triggers the release workflow, which publishes to RubyGems and creates the GitHub release.
 
 ## License
 
-MIT
+Available as open source under the [MIT License](https://opensource.org/licenses/MIT).
