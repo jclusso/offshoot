@@ -1,5 +1,8 @@
 # Offshoot
 
+[![Gem Version](https://badge.fury.io/rb/offshoot.svg)](https://rubygems.org/gems/offshoot)
+[![CI](https://github.com/jclusso/offshoot/actions/workflows/ci.yml/badge.svg)](https://github.com/jclusso/offshoot/actions/workflows/ci.yml)
+
 Run several git worktrees of a Rails app at once. Each worktree gets:
 
 - a copy of the main checkout's development database (PostgreSQL or MongoDB) and its `storage/` folder
